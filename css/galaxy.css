@@ -1,0 +1,387 @@
+:root {
+  --ink: #512916;
+  --parch: #ffefc5;
+}
+body {
+  background: #47291e;
+}
+main {
+  padding: 0 14px calc(158px + env(safe-area-inset-bottom));
+  background: var(--parch);
+  box-shadow:
+    inset 0 0 0 3px #6e351e,
+    inset 0 0 0 6px #cc7937;
+}
+.landscape {
+  margin: 0 -14px;
+}
+.titleboard {
+  background: repeating-linear-gradient(
+    #914324 0 1px,
+    #a4562d 1px 6px,
+    #9f4d29 6px 9px
+  );
+  border-block: 3px solid #552a1e;
+  box-shadow:
+    inset 0 3px #f2a757,
+    inset 0 -3px #783718;
+  padding: 8px 0;
+  color: #fff5cf;
+  font-weight: bold;
+  letter-spacing: 1px;
+  text-align: center;
+  font-size: 20px;
+  text-shadow: 2px 2px #522512;
+}
+.titleboard:before,
+.titleboard:after {
+  content: "✦";
+  color: #ffd354;
+  margin: 0 12px;
+}
+.garden {
+  position: relative;
+  overflow: hidden;
+  background: #82cded;
+  height: clamp(132px, 40vw, 260px);
+  border-bottom: 3px solid #633016;
+}
+.panorama {
+  position: absolute;
+  inset: 0 auto 0 50%;
+  transform: translateX(-50%);
+  aspect-ratio: 3/1;
+  background: url(../art/spring.png) center/100% 100%;
+}
+.garden:not(.season0) .panorama {
+  aspect-ratio: 9/1;
+  background-image: url(../art/seasons.png);
+  background-size: 100% 300%;
+}
+.season1 .panorama {
+  background-position: 50% 0;
+}
+.season3 .panorama {
+  background-position: 50% 100%;
+}
+.garden:after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.time0:after {
+  background: linear-gradient(#ffc08155, transparent);
+}
+.time2:after {
+  background: linear-gradient(#ee65448a, #ff96312e);
+}
+.time3:after {
+  background: linear-gradient(#151451af, #40247750);
+}
+.garden i {
+  position: absolute;
+  z-index: 1;
+  left: var(--x);
+  width: 4px;
+  height: 4px;
+  top: -5%;
+  background: #ffb8d3;
+  animation: drift 8s steps(60) infinite;
+  animation-delay: var(--d);
+}
+.season1 i {
+  background: #ffed76;
+}
+.season2 i {
+  background: #ff8c1b;
+}
+.season3 i {
+  background: white;
+}
+@keyframes drift {
+  50% {
+    margin-left: 10px;
+  }
+  to {
+    top: 102%;
+    margin-left: -9px;
+  }
+}
+.face {
+  display: inline-block;
+  height: var(--size);
+  width: var(--size);
+  background: url(../art/spring.png) 34.8% 31% / 867% auto;
+  border: 2px solid #6d311e;
+  border-radius: 50%;
+  flex: none;
+}
+.face1 {
+  background-position: 58.5% 26%;
+}
+.item {
+  display: inline-block;
+  width: var(--sz);
+  height: var(--sz);
+  background: url(../art/icons.png) var(--x) var(--y) / 300% 300%;
+  flex: none;
+  vertical-align: middle;
+}
+.item3 {
+  clip-path: inset(0 16% 0 0);
+}
+.item4 {
+  clip-path: polygon(
+    0 0,
+    100% 0,
+    100% 100%,
+    0 100%,
+    0 46%,
+    20% 46%,
+    25% 30%,
+    0 30%
+  );
+}
+.item7 {
+  clip-path: inset(0 8% 0 0);
+}
+nav .item {
+  display: block;
+  margin: 0 auto 2px;
+}
+nav button {
+  padding: 4px 0;
+  font-size: 14px;
+}
+nav {
+  gap: 4px;
+}
+.tools {
+  margin: 4px 0;
+}
+.tools button {
+  min-height: 38px;
+  background: transparent;
+  box-shadow: none;
+  border: none;
+  padding-inline: 4px;
+}
+.tools .weather {
+  font-size: 14px;
+  color: #77481d;
+}
+.options {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+}
+.options button {
+  padding: 6px 2px;
+}
+.intro {
+  padding-bottom: 28px;
+}
+.intro .players {
+  gap: 12px;
+}
+.intro .players button {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+}
+.intro .p0 {
+  background: #ffdece;
+}
+.intro .p1 {
+  background: #dceefd;
+}
+.welcome {
+  margin: 28px auto;
+  max-width: 440px;
+}
+.welcome h1 {
+  margin: 8px 0 22px;
+  font-size: clamp(17px, 5vw, 22px);
+}
+.welcome p {
+  font-size: 14px;
+  margin: 24px 0;
+  color: #714529;
+}
+.download {
+  color: #603120;
+  display: inline-block;
+  padding: 10px;
+}
+.player {
+  padding: 7px 10px;
+}
+.person span {
+  font-size: 17px;
+}
+.person small {
+  font-size: 12px;
+}
+.stats {
+  margin: 10px 0 8px;
+}
+.bar {
+  height: 10px;
+}
+.bar.coin {
+  height: 6px;
+}
+.wide {
+  min-height: 38px;
+}
+.tabs button,
+.check,
+.actions button {
+  min-height: 44px;
+}
+.task .check {
+  color: #743813;
+  width: 34px;
+}
+.task {
+  gap: 6px;
+  padding: 5px 7px;
+}
+.task .plain {
+  font-size: 16px;
+}
+.columns h2 {
+  font-size: 20px;
+}
+.columns h3 {
+  margin: 10px 0 5px;
+}
+footer {
+  padding: 6px 10px calc(7px + env(safe-area-inset-bottom));
+}
+@media (min-width: 720px) {
+  .garden {
+    height: clamp(244px, 34vw, 288px);
+  }
+  .tools {
+    justify-content: center;
+    gap: 24px;
+  }
+  .columns {
+    gap: 16px;
+  }
+}
+@media (max-width: 360px) {
+  .player {
+    padding: 6px;
+  }
+  .person {
+    gap: 4px;
+  }
+  .tools .weather {
+    font-size: 12px;
+  }
+  .task {
+    gap: 3px;
+  }
+  .task .plain {
+    font-size: 14px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .garden i {
+    display: none;
+  }
+}
+@media (max-width: 719px) {
+  .tools {
+    margin: 0;
+  }
+  .titleboard {
+    font-size: 18px;
+    padding: 5px 0;
+  }
+  .stats {
+    padding: 3px 0;
+    margin: 8px 0;
+  }
+  .columns h2 {
+    margin: 7px 0 3px;
+  }
+  .tabs {
+    margin: 5px 0;
+  }
+  .columns h3 {
+    margin: 6px 0 2px;
+  }
+  .task {
+    margin: 6px 0;
+  }
+  .garden {
+    height: clamp(125px, 38vw, 260px);
+  }
+}
+@media (min-width: 720px) {
+  .garden {
+    height: clamp(246px, 35vw, 292px);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .person .face {
+    animation: idle 3s steps(2) infinite;
+  }
+  .person .face1 {
+    animation-delay: -1.5s;
+  }
+  @keyframes idle {
+    50% {
+      transform: translateY(-2px);
+    }
+  }
+}
+@media (max-width: 719px) {
+  .garden:not(.season0) {
+    height: 36vw;
+  }
+}
+.request,
+details {
+  padding: 10px;
+  margin: 10px 0;
+  background: #ffdd92;
+  border: 2px solid #a96731;
+}
+.request button {
+  margin: 5px 6px 0 0;
+}
+button,
+input,
+select {
+  touch-action: manipulation;
+}
+dialog {
+  max-height: 85dvh;
+  overscroll-behavior: contain;
+}
+.intro .players button span {
+  display: block;
+}
+.welcome {
+  padding: 0 10px;
+}
+.welcome .download {
+  font-size: 14px;
+  color: #54291a;
+}
+@media (max-width: 365px) {
+  .tools button {
+    font-size: 11px;
+    padding: 4px 2px;
+  }
+  .task .item {
+    display: none;
+  }
+  .tools .weather {
+    font-size: 11px;
+  }
+}

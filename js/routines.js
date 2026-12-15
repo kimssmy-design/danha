@@ -1,0 +1,210 @@
+import { me, save } from "./store.js";
+import {
+  day,
+  today,
+  shift,
+  monday,
+  done,
+  rows,
+  names,
+  target,
+  period,
+} from "./game.js";
+import { btn, modal, form, line, empty, esc } from "./ui.js";
+export const levels = ["쉬움", "보통", "어려움", "특별"],
+  pay = [
+    [5, 2],
+    [10, 5],
+    [20, 10],
+    [30, 15],
+  ];
+const weekdays = [..."월화수목금토일"];
+const rules = [
+  "매일",
+  "평일",
+  "주간",
+  ...weekdays.map((d) => "매주 " + d),
+  "매달 첫 토",
+  "매달 첫 일",
+  "분기 첫 토",
+  "요청 금",
+];
+export const ruleLabel = (r) =>
+  ({ "요청 금": "금요일 수령 확인", 주간: "매주 월요일 갱신" })[r] || r;
+const rule = (q) => q.rule || (q.freq ? "주간" : "매일");
+export const slot = (q) =>
+  [0, 6].includes(day(today())) ? q.weekend || q.timeSlot : q.timeSlot;
+export function due(q, d = today()) {
+  const r = rule(q),
+    wd = day(d),
+    date = +d.slice(8),
+    month = +d.slice(5, 7);
+  if ([0, 6].includes(wd) && q.weekend === "-") return false;
+  if (r === "평일") return wd !== 0 && wd !== 6;
+  if (r.startsWith("매주 "))
+    return (wd + 6) % 7 >= weekdays.indexOf(r.slice(-1));
+  if (r === "요청 금") return (wd + 6) % 7 >= 4;
+  if (r.startsWith("매달") || r.startsWith("분기")) {
+    const first =
+      (r.startsWith("분기")
+        ? d.slice(0, 5) + String(month - ((month - 1) % 3)).padStart(2, "0")
+        : d.slice(0, 7)) + "-01";
+    return d >= shift(first, ((r.endsWith("토") ? 6 : 0) - day(first) + 7) % 7);
+  }
+  return true;
+}
+export const complete = (q) =>
+  q.who === 2 ? done(q, 0) && done(q, 1) : done(q, 0);
+function flag(q) {
+  return rows("response").find(
+    (x) => x.id === "blanket_" + q.id + "_" + monday(today()),
+  );
+}
+export function active(q) {
+  if (done(q, 0) || done(q, 1)) return true;
+  if (!due(q)) return false;
+  if (rule(q) === "요청 금" && (!flag(q)?.yes || day(today()) === 5))
+    return false;
+  if (
+    q.step > 1 &&
+    rows("task").some((x) => x.step && x.step < q.step && !complete(x))
+  )
+    return false;
+  return true;
+}
+export function worklist() {
+  return rows("task")
+    .filter(active)
+    .sort(
+      (a, b) =>
+        (slot(a) || "23:59").localeCompare(slot(b) || "23:59") ||
+        (a.order ?? 100) - (b.order ?? 100),
+    );
+}
+export function editTask(
+  q = { type: "task", who: me, level: 1, rule: "매일" },
+) {
+  const has = q.id && (done(q, 0) || done(q, 1));
+  const list = rules.map((r) => [r, ruleLabel(r)]);
+  form(
+    q.id ? "집안일 수정" : "집안일 추가",
+    q,
+    [
+      ["title", "집안일 이름", "text", q.title, 'maxlength="60"'],
+      ["who", "담당자", names],
+      ["level", "난이도", levels],
+      ["rule", "반복", list, rule(q)],
+      ["timeSlot", "기본 시각 (선택)", "time", q.timeSlot, "optional"],
+      [
+        "noWeekend",
+        "주말 설정",
+        ["기본 시각 또는 아래 시각", "주말 제외"],
+        q.weekend === "-" ? 1 : 0,
+      ],
+      [
+        "weekend",
+        "주말 시각 (선택)",
+        "time",
+        q.weekend === "-" ? "" : q.weekend,
+        "optional",
+      ],
+      ...(q.step
+        ? [["chain", "빨래 순서", ["독립 실행", "순서 유지"], 1]]
+        : []),
+    ],
+    (v) => {
+      if (has && (+v.who !== q.who || v.rule !== rule(q)))
+        throw Error(
+          "이미 완료한 일이에요. 담당이나 반복을 바꾸려면 먼저 완료를 취소하세요.",
+        );
+      if (
+        v.noWeekend === "1" &&
+        ["매주 일", "매주 토", "요청 금"].includes(v.rule)
+      )
+        throw Error("주말 제외와 함께 사용할 수 없는 반복이에요.");
+      if (v.noWeekend === "1") v.weekend = "-";
+      if (v.chain === "0") v.step = 0;
+      delete v.chain;
+      delete v.noWeekend;
+      return save({
+        ...v,
+        level: +v.level,
+        who: +v.who,
+        freq: ["매일", "평일"].includes(v.rule) ? 0 : 1,
+      });
+    },
+    !has,
+  );
+}
+function settings() {
+  const week = monday(today());
+  form(
+    names[me] + " 주간 목표",
+    { c: "targets", id: me + "_" + week, owner: me, week, goal: target(me) },
+    [
+      [
+        "goal",
+        "이번 주부터 적용할 횟수",
+        "number",
+        target(me),
+        'min="1" max="999"',
+      ],
+    ],
+    (v) => save({ ...v, goal: +v.goal }),
+    false,
+  );
+}
+function request(q) {
+  const x = flag(q);
+  if (done(q, 0) || done(q, 1) || !due(q) || ![2, me].includes(q.who))
+    return "";
+  const answer = (yes) =>
+    save({
+      id: "blanket_" + q.id + "_" + monday(today()),
+      type: "response",
+      yes,
+    });
+  return (
+    '<div class="request">' +
+    esc(q.title) +
+    (x
+      ? x.yes
+        ? " · 주말 할 일에 추가됨"
+        : " · 이번 주 건너뜀"
+      : " · 받아왔나요?") +
+    "<div>" +
+    btn("받았어요", () => answer(true), x?.yes ? "on" : "") +
+    btn("없어요", () => answer(false), x && !x.yes ? "on" : "") +
+    "</div></div>"
+  );
+}
+export function tools() {
+  const list = rows("task").sort((a, b) => (a.order ?? 100) - (b.order ?? 100));
+  return (
+    '<div class="tabs">' +
+    btn("분담 · " + list.length + "개", () =>
+      modal(
+        "집안일 관리",
+        "<small>이름을 눌러 수정하거나 삭제할 수 있어요.</small>" +
+          list
+            .map((q) =>
+              line(
+                q.title,
+                [names[q.who], ruleLabel(rule(q)), levels[q.level], slot(q)]
+                  .filter(Boolean)
+                  .join(" · "),
+                () => editTask(q),
+              ),
+            )
+            .join("") +
+          btn("＋ 집안일 추가", () => editTask(), "primary"),
+      ),
+    ) +
+    btn("목표 " + target(me) + "건", settings) +
+    "</div>" +
+    list
+      .filter((x) => rule(x) === "요청 금")
+      .map(request)
+      .join("")
+  );
+}

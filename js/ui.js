@@ -1,0 +1,135 @@
+import { save } from "./store.js";
+export const $ = (s) => document.querySelector(s),
+  dialog = $("dialog");
+export const esc = (s) =>
+  String(s ?? "")
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;");
+export const money = (n) => n.toLocaleString("ko-KR") + "원";
+export function btn(label, fn, cls = "") {
+  const id = "b" + crypto.randomUUID();
+  queueMicrotask(() => {
+    const b = document.getElementById(id);
+    if (b)
+      b.onclick = async () => {
+        b.disabled = true;
+        try {
+          await fn();
+        } catch (e) {
+          alert(e.message);
+        } finally {
+          b.disabled = false;
+        }
+      };
+  });
+  return (
+    '<button type="button" class="' +
+    cls +
+    '" id="' +
+    id +
+    '">' +
+    label +
+    "</button>"
+  );
+}
+export function modal(title, body) {
+  dialog.innerHTML =
+    "<header><h2>" +
+    esc(title) +
+    "</h2>" +
+    btn("닫기", () => dialog.close()) +
+    "</header>" +
+    body;
+  dialog.showModal();
+  dialog.scrollTop = 0;
+}
+export function form(title, row, fields, submit, canDelete = true) {
+  const html = fields
+    .map(([key, label, kind = "text", value = row[key] ?? "", opts = ""]) => {
+      const attrs = ' name="' + key + '" ' + opts;
+      return (
+        "<label>" +
+        label +
+        (Array.isArray(kind)
+          ? "<select" +
+            attrs +
+            ">" +
+            kind
+              .map((x, i) => {
+                const [v, l] = Array.isArray(x) ? x : [i, x];
+                return (
+                  '<option value="' +
+                  esc(v) +
+                  '" ' +
+                  (v == value ? "selected" : "") +
+                  ">" +
+                  esc(l) +
+                  "</option>"
+                );
+              })
+              .join("") +
+            "</select>"
+          : "<input " +
+            attrs +
+            ' type="' +
+            kind +
+            '" value="' +
+            esc(value) +
+            '" ' +
+            (kind === "file" || opts.includes("optional") ? "" : "required") +
+            ">") +
+        "</label>"
+      );
+    })
+    .join("");
+  modal(
+    title,
+    "<form>" +
+      html +
+      '<button class="primary">저장</button></form>' +
+      (row.id && canDelete
+        ? btn(
+            "삭제",
+            async () => {
+              if (confirm("삭제할까요?")) {
+                await save(row, true);
+                dialog.close();
+              }
+            },
+            "danger",
+          )
+        : ""),
+  );
+  const f = $("dialog form");
+  f.onsubmit = async (e) => {
+    e.preventDefault();
+    const b = f.querySelector("button");
+    if (b.disabled) return;
+    b.disabled = true;
+    try {
+      const v = Object.fromEntries(new FormData(f));
+      for (const k in v)
+        if (typeof v[k] === "string") {
+          v[k] = v[k].trim();
+          if (!v[k] && f.elements[k].required) throw Error("내용을 입력하세요");
+        }
+      await submit({ ...row, ...v });
+      dialog.close();
+    } catch (err) {
+      alert(err.message);
+    } finally {
+      b.disabled = false;
+    }
+  };
+}
+export const empty = (t) => '<p class="empty">' + t + "</p>";
+export const tag = (p) =>
+  '<span class="tag p' + p + '">' + ["선영", "현우", "함께"][p] + "</span>";
+export const line = (title, sub, fn, cls = "") =>
+  btn(
+    "<span>" + esc(title) + "<small>" + esc(sub) + "</small></span>›",
+    fn,
+    "line " + cls,
+  );

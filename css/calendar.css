@@ -1,0 +1,23 @@
+.googlebar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  justify-content: center;
+}
+.googlebar button {
+  padding: 6px;
+  font-size: 13px;
+}
+.googlebar small {
+  flex-basis: 100%;
+  text-align: center;
+}
+.grid .dot.p3 {
+  background: #308050;
+}
+.grid .dot.p4 {
+  background: #be2828;
+}
+.grid .dot.p5 {
+  background: #cc8520;
+}

@@ -1,0 +1,176 @@
+import {
+  toolbar,
+  visible,
+  writable,
+  googleForm,
+  details,
+  label,
+  sync,
+} from "./google.js";
+function familyDates() {
+  return JSON.parse(localStorage.getItem("danha-dates") || "[]").map(
+    ([d, title]) => ({
+      date: "2000-" + d,
+      title,
+      who: 5,
+      repeat: 2,
+      clock: "",
+      familyDay: true,
+    }),
+  );
+}
+function importDates(draw) {
+  const labels = ["선영 생일", "현우 생일", "단하 생일", "결혼기념일"];
+  form(
+    "기념일 · 월일 네 자리",
+    {},
+    labels.map((t, i) => [
+      "d" + i,
+      t,
+      "text",
+      familyDates()
+        .find((x) => x.title === t)
+        ?.date.slice(5)
+        .replace("-", "") || "",
+      'optional maxlength="4" inputmode="numeric"',
+    ]),
+    (v) => {
+      const list = [];
+      labels.forEach((t, i) => {
+        const n = v["d" + i];
+        if (!n) return;
+        const d = n.slice(0, 2) + "-" + n.slice(2);
+        if (
+          !/^[0-9]{4}$/.test(n) ||
+          !Number.isFinite(Date.parse("2000-" + d)) ||
+          new Date("2000-" + d).toISOString().slice(5, 10) !== d
+        )
+          throw Error("월일을 네 자리로 입력해 주세요");
+        list.push([d, t]);
+      });
+      localStorage.setItem("danha-dates", JSON.stringify(list));
+      draw();
+    },
+    false,
+  );
+}
+import { today, day, shift, names, rows } from "./game.js";
+import { save } from "./store.js";
+import { btn, form, line, empty, modal, dialog } from "./ui.js";
+let date = today();
+const repeat = ["한 번", "매주", "매년"];
+export function eventForm(x) {
+  if (x || !writable().length) return original(x);
+  modal(
+    "저장할 달력",
+    writable()
+      .map((c) =>
+        btn(
+          "Google · " + ["선영개인", "우리가족", "학교일정"][c.slot],
+          () => googleForm(c, date),
+          "wide",
+        ),
+      )
+      .join("") +
+      btn("앱 일정 · 공유 모드에서는 부부 공개", () => original(), "wide"),
+  );
+}
+function original(x = { date, who: 2, type: "event" }) {
+  form(
+    "앱 일정 · 공유 모드에서는 부부 공개",
+    x,
+    [
+      ["title", "일정"],
+      ["date", "시작일", "date"],
+      ["clock", "시간", "time", x.clock, "optional"],
+      ["who", "누구", names],
+      ["repeat", "반복", repeat],
+    ],
+    (v) => save({ ...v, who: +v.who, repeat: +v.repeat }),
+  );
+}
+export function calendar(draw) {
+  const m = date.slice(0, 7),
+    first = m + "-01",
+    events = [...rows("event"), ...familyDates(), ...visible()];
+  const on = (d) =>
+    events
+      .filter((x) =>
+        x.raw
+          ? x.date <= d && d < x.until
+          : x.date <= d &&
+            (x.date === d ||
+              (x.repeat === 1 && day(x.date) === day(d)) ||
+              (x.repeat === 2 && x.date.slice(5) === d.slice(5))),
+      )
+      .sort((a, b) => a.clock.localeCompare(b.clock));
+  const pick = (d) => {
+    const changed = date.slice(0, 7) !== d.slice(0, 7);
+    date = d;
+    if (changed) sync(d.slice(0, 7));
+    draw();
+  };
+  const move = (n) =>
+    pick(
+      new Date(Date.UTC(+m.slice(0, 4), +m.slice(5) - 1 + n))
+        .toISOString()
+        .slice(0, 10),
+    );
+  const entry = (x, d) =>
+    line(
+      d.slice(5) + " " + x.clock + " " + x.title,
+      x.raw
+        ? label(x)
+        : x.familyDay
+          ? "매년 · 기념일"
+          : names[x.who] + " · " + repeat[x.repeat],
+      () =>
+        x.raw
+          ? details(x)
+          : x.familyDay
+            ? modal(
+                x.title,
+                "매년 " + x.date.slice(5) + btn("닫기", () => dialog.close()),
+              )
+            : eventForm(x),
+      "p" + x.who,
+    );
+  let grid = "<i></i>".repeat(day(first)),
+    soon = [];
+  for (let d = first; d.startsWith(m); d = shift(d, 1)) {
+    const dots = [...new Set(on(d).map((x) => x.who))]
+      .map((p) => '<b class="dot p' + p + '"></b>')
+      .join("");
+    grid += btn(
+      +d.slice(8) + "<div>" + dots + "</div>",
+      () => pick(d),
+      d === date ? "on" : d === today() ? "now" : "",
+    );
+  }
+  for (let i = 0; i <= 366 && soon.length < 5; i++) {
+    const d = shift(today(), i);
+    for (const x of on(d)) soon.push(entry(x, d));
+  }
+  return (
+    toolbar(m) +
+    btn("기념일 설정", () => importDates(draw)) +
+    "<header>" +
+    btn("◀", () => move(-1)) +
+    "<h2>" +
+    m +
+    "</h2>" +
+    btn("오늘", () => pick(today())) +
+    btn("▶", () => move(1)) +
+    '</header><section class="grid">' +
+    [..."일월화수목금토"].map((d) => "<span>" + d + "</span>").join("") +
+    grid +
+    '</section>● <span class="p0">선영</span> · <span class="p1">현우</span> · <span class="p2">가족</span> · 🟢 학교 · 🔴 공휴일 · 🟠 기념일<h3>' +
+    date +
+    "</h3>" +
+    (on(date)
+      .map((x) => entry(x, date))
+      .join("") || empty("일정이 없어요")) +
+    "<h3>다가오는 일정</h3>" +
+    (soon.slice(0, 5).join("") || empty("1년 안에 예정된 일정이 없어요"))
+  );
+}
