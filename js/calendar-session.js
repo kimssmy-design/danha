@@ -54,18 +54,54 @@ async function send(u, action, fields = {}) {
     (action === "forget"
       ? !result.ok
       : !result.access_token || !(result.expires_in > 0))
-  )
-    throw Error(
+  ) {
+    const err = Error(
       {
         member: "Firebase 기기 등록과 members 권한을 확인하세요",
         setup: "GAS 스크립트 속성과 Google 리디렉션 주소를 확인하세요",
         temporary: "일시적인 오류입니다. 잠시 후 다시 시도하세요",
         scopes: "달력 목록과 일정 권한을 모두 허용해 주세요",
-        reconnect: "Google 연결을 다시 승인해 주세요",
+        reconnect: "자동 연결이 만료됐어요. 다시 승인해 주세요",
         login: "기기 인증을 확인해 주세요",
       }[result.error] || "연결 서버 설정을 확인해 주세요",
     );
+    // 화면에서 "다시 시도"와 "다시 승인" 중 무엇을 보여줄지 고를 수 있게 오류 종류를 붙여 둠
+    err.code = result.error;
+    throw err;
+  }
   return result;
+}
+
+// ── 액세스 토큰 임시 보관 ──
+// 구글 액세스 토큰은 1시간짜리라서, 새로고침할 때마다 GAS를 깨울 필요가 없어요.
+// sessionStorage는 앱(탭)을 닫으면 지워져서 localStorage보다 안전해요.
+const tokenKey = (u) => prefix(u) + ".token";
+function cached(u) {
+  try {
+    const t = JSON.parse(sessionStorage.getItem(tokenKey(u)) || "null");
+    // 만료 2분 전까지만 재사용
+    if (t && t.access_token && t.expiresAt - Date.now() > 120000)
+      return {
+        access_token: t.access_token,
+        expires_in: (t.expiresAt - Date.now()) / 1000,
+      };
+  } catch {}
+  return null;
+}
+function keep(u, session) {
+  sessionStorage.setItem(
+    tokenKey(u),
+    JSON.stringify({
+      access_token: session.access_token,
+      expiresAt: Date.now() + session.expires_in * 1000,
+    }),
+  );
+}
+// 구글이 토큰을 거절(401)했을 때 임시 보관한 토큰을 버림
+export async function drop() {
+  try {
+    sessionStorage.removeItem(tokenKey(await user()));
+  } catch {}
 }
 const prefix = (u) => "danha.gas.v1." + u.uid;
 export async function begin(client_id, scope) {
@@ -112,11 +148,26 @@ export async function resume() {
     });
     callback.delete("code");
     localStorage.setItem(name, "on");
-    localStorage.removeItem(name + ".picks");
+    // 고른 달력(.picks)은 지우지 않아요. 다시 승인해도 달력 선택이 그대로 유지돼요.
+    // (다른 계정으로 승인하면 달력 ID가 달라서 자동으로 맞지 않으니 안전해요)
+    keep(u, session);
     return { ...session, first: true };
   }
   if (localStorage.getItem(name) !== "on") return null;
-  return send(u, "refresh");
+  const saved = cached(u);
+  if (saved) return saved;
+  try {
+    const session = await send(u, "refresh");
+    keep(u, session);
+    return session;
+  } catch (e) {
+    // 서버에 저장된 열쇠가 만료됨 → 계속 재시도해도 소용없으니 자동 연결 표시를 끔
+    if (e.code === "reconnect") {
+      localStorage.removeItem(name);
+      sessionStorage.removeItem(tokenKey(u));
+    }
+    throw e;
+  }
 }
 export async function forget() {
   const u = await user(),
@@ -124,6 +175,7 @@ export async function forget() {
   await send(u, "forget");
   for (const suffix of ["", ".picks", ".pending"])
     localStorage.removeItem(k + suffix);
+  sessionStorage.removeItem(tokenKey(u));
 }
 export async function remember(active) {
   const u = await user();

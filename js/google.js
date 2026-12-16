@@ -7,7 +7,12 @@ import {
   forget,
   remember,
   restore,
+  drop,
 } from "./calendar-session.js";
+// expired: 서버에 저장된 자동 연결 열쇠가 만료돼서 "다시 승인"이 필요한 상태
+// showing: 지금 화면이 달력 탭인지 (달력 탭일 때만 구글에서 일정을 다시 불러옴)
+let expired = false,
+  showing = false;
 let automatic = false,
   renewing = null,
   renewAt,
@@ -28,6 +33,7 @@ async function refreshSaved() {
       const r = await resume();
       if (!r || owner !== me || attempt !== serial) return;
       automatic = true;
+      expired = false;
       token = r.access_token;
       expires = Date.now() + r.expires_in * 1000 - 60000;
       clearTimeout(renewAt);
@@ -49,11 +55,14 @@ async function refreshSaved() {
         else if (!dialog.open) settings();
       }
       status = "자동 연결됨";
+      // 다른 탭에 있으면 토큰만 받아 두고, 달력 탭을 열 때 불러와요
+      if (!showing) return;
       if (active.length) await sync(month || today().slice(0, 7));
       else redraw();
     } catch (e) {
       if (owner !== me || attempt !== serial) return;
       reset();
+      expired = e.code === "reconnect";
       status =
         "자동 연결 실패 · " +
         (e.message === "Failed to fetch"
@@ -69,7 +78,7 @@ async function refreshSaved() {
 import { me, save, data } from "./store.js";
 import { btn, modal, dialog, form, esc } from "./ui.js";
 import { today, shift } from "./game.js";
-import { shared, testing, now } from "./mode.js";
+import { testing, now } from "./mode.js";
 const client_id =
   "339411103005-ovb6p49ggir9ru3ls8upf8eb5n7k6ttu.apps.googleusercontent.com";
 const scope = ["calendar.calendarlist.readonly", "calendar.events"]
@@ -91,6 +100,7 @@ let identity,
 export function reset() {
   clearTimeout(renewAt);
   automatic = false;
+  expired = false;
   serial++;
   token = "";
   records = [];
@@ -101,6 +111,8 @@ export function reset() {
 }
 export function prepare(draw) {
   redraw = draw;
+  // 화면을 새로 그릴 때마다 일단 false, 달력 탭이면 toolbar()가 true로 바꿔요
+  showing = false;
   if (identity !== me) {
     reset();
     if (dialog.open) dialog.close();
@@ -133,6 +145,7 @@ async function request(path, method = "GET", body, etag) {
   if (!token || (token !== current && !automatic) || identity !== me)
     throw Error("사용자가 변경됐습니다");
   if (r.status === 401 && token === current) {
+    if (automatic) drop();
     reset();
     redraw();
     throw Error("인증이 만료되었습니다. 다시 연결해 주세요");
@@ -183,7 +196,8 @@ export async function sync(m = month) {
     last = new Date(Date.UTC(+m.slice(0, 4), +m.slice(5), 1))
       .toISOString()
       .slice(0, 10);
-  const ranges = [[today(), shift(today(), 367)]];
+  // "다가오는 일정"용으로 오늘부터 90일 + 지금 보고 있는 달만 불러와요
+  const ranges = [[today(), shift(today(), 90)]];
   if (first < today() || last > ranges[0][1]) ranges.push([first, last]);
   const failed = [];
   const result = await Promise.all(
@@ -351,27 +365,9 @@ function connect() {
 }
 export function toolbar(m) {
   month = m;
+  showing = true;
   if (testing)
     return "<small>체험판은 연습 일정만 저장해요. Google 연결은 배포한 앱에서 이용하세요.</small>";
-  if (
-    !shared &&
-    !token &&
-    location.origin === "https://kimssmy-design.github.io" &&
-    location.pathname.startsWith("/danha/")
-  ) {
-    return (
-      '<section class="googlebar">' +
-      btn(
-        "가족 공유로 열기",
-        () => location.assign("./?shared&tab=calendar"),
-        "primary",
-      ) +
-      btn("이번만 연결", connect) +
-      "<small>자동 연결은 가족 공유에서 설정하세요. 이 기기 기록은 따로 보관돼요.</small><small>" +
-      esc(status) +
-      "</small></section>"
-    );
-  }
   return (
     '<section class="googlebar">' +
     (token
@@ -413,9 +409,15 @@ export function toolbar(m) {
             ),
           "primary",
         )) +
-    (supported && configured && !token && status.startsWith("자동 연결 실패")
-      ? btn("다시 시도", refreshSaved)
-      : "") +
+    (supported && configured && !token && expired
+      ? btn(
+          "자동 연결 다시 승인",
+          () => begin(client_id, scope),
+          "primary",
+        )
+      : supported && configured && !token && status.startsWith("자동 연결 실패")
+        ? btn("다시 시도", refreshSaved)
+        : "") +
     "<small>" +
     esc(status) +
     "</small></section>"
@@ -593,6 +595,8 @@ window.addEventListener("online", () => {
     refreshSaved();
 });
 document.addEventListener("visibilitychange", () => {
-  if (!document.hidden && automatic && Date.now() >= expires) refreshSaved();
-  else if (!document.hidden && token && month && !dialog.open) sync();
+  // 달력 탭을 보고 있을 때만 다시 불러와요 (가계부 등 다른 탭에서는 그대로)
+  if (document.hidden || !showing) return;
+  if (automatic && Date.now() >= expires) refreshSaved();
+  else if (token && month && !dialog.open) sync();
 });

@@ -147,7 +147,7 @@ export function calendar(draw) {
       d === date ? "on" : d === today() ? "now" : "",
     );
   }
-  for (let i = 0; i <= 366 && soon.length < 5; i++) {
+  for (let i = 0; i <= 90 && soon.length < 5; i++) {
     const d = shift(today(), i);
     for (const x of on(d)) soon.push(entry(x, d));
   }
@@ -176,6 +176,6 @@ export function calendar(draw) {
       .map((x) => entry(x, date))
       .join("") || empty("일정이 없어요")) +
     "<h3>다가오는 일정</h3>" +
-    (soon.slice(0, 5).join("") || empty("1년 안에 예정된 일정이 없어요"))
+    (soon.slice(0, 5).join("") || empty("90일 안에 예정된 일정이 없어요"))
   );
 }
