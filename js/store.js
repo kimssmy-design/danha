@@ -50,20 +50,47 @@ export async function connect(register, draw, error) {
     for (const { id, c, ...v } of catalog) tx.set(F.doc(db, c, id), v);
     tx.set(marker, { type: "setup" });
   });
+  const loaded = new Set();
   for (const c of collections)
     F.onSnapshot(
       F.collection(db, c === "entries" ? ENTRIES_COLLECTION : c),
       { includeMetadataChanges: true },
       (s) => {
-        if (s.metadata.fromCache || s.metadata.hasPendingWrites) return;
+        // 처음 한 번은 서버에서 받은 데이터로 시작해요 (빈 캐시로 그리지 않게).
+        // 그 뒤로는 내가 방금 저장한 내용(아직 서버 확인 전)도 바로 화면에 반영해요.
+        if (!loaded.has(c)) {
+          if (s.metadata.fromCache) return;
+          loaded.add(c);
+        } else if (!s.docChanges().length) return; // 내용 변화 없는 알림은 건너뛰기
         cache[c] = s.docs.map((d) => ({ ...d.data(), id: d.id, c }));
-        if (Object.keys(cache).length === collections.length) {
+        if (loaded.size === collections.length) {
           data = Object.values(cache).flat();
-          draw();
+          safeDraw();
         }
       },
       error,
     );
+}
+// 화면 그리기에서 오류가 나면 조용히 멈추지 않고 알려줘요
+let shown = "";
+function safeDraw() {
+  try {
+    refresh();
+  } catch (e) {
+    console.error(e);
+    if (shown !== e.message) {
+      shown = e.message;
+      alert("화면을 그리다 문제가 생겼어요: " + e.message);
+    }
+  }
+}
+// 서버 확인을 기다리지 않고 내 기기 화면에 먼저 반영 (가족 공유 모드)
+function patch(c, id, v) {
+  if (!cache[c]) return;
+  cache[c] = cache[c].filter((x) => x.id !== id);
+  if (v) cache[c].push({ ...v, id, c });
+  data = Object.values(cache).flat();
+  safeDraw();
 }
 export async function save(row, remove = false, create = false) {
   const { id = crypto.randomUUID(), c = "items", ...v } = row;
@@ -82,14 +109,20 @@ export async function save(row, remove = false, create = false) {
     return;
   }
   const ref = F.doc(db, c, id);
-  if (remove) return F.deleteDoc(ref);
+  if (remove) {
+    await F.deleteDoc(ref);
+    return patch(c, id, null);
+  }
   if (c === "entries" && !row.id) v.createdAt = F.serverTimestamp();
   if (c === "targets" || v.type === "response") return F.setDoc(ref, v);
-  if (create)
-    return F.runTransaction(db, async (t) => {
+  if (create) {
+    // 중복 방지용 트랜잭션은 화면 자동 반영이 안 돼서, 끝나면 직접 반영해요
+    await F.runTransaction(db, async (t) => {
       if ((await t.get(ref)).exists()) throw Error("이미 처리됐어요");
       t.set(ref, v);
     });
+    return patch(c, id, v);
+  }
   return row.id && !["weeks", "claims"].includes(c) && !create
     ? F.updateDoc(ref, v)
     : F.setDoc(ref, v);
@@ -129,8 +162,7 @@ export async function mutate(change) {
       t.set(ref, v);
       return v;
     });
-    if ((villageData().revision || 0) < result.revision)
-      data = [...data.filter((x) => x !== villageData()), { ...result, c, id }];
+    if ((villageData().revision || 0) < result.revision) return patch(c, id, result);
   }
   refresh();
 }
