@@ -55,6 +55,7 @@ function importDates(draw) {
   );
 }
 import { today, day, shift, names, rows } from "./game.js";
+import { dutyDays, schedule } from "./shift.js";
 import { save } from "./store.js";
 import { btn, form, line, empty, emptyAction, modal, dialog } from "./ui.js";
 let date = today();
@@ -92,6 +93,8 @@ function original(x = { date, who: 2, type: "event" }) {
 export function calendar(draw) {
   const m = date.slice(0, 7),
     first = m + "-01",
+    // 현우 근무날 (자동 계산, 저장하지 않아요)
+    duty = new Set(dutyDays(shift(first, -1), 45)),
     events = [...rows("event"), ...familyDates(), ...visible()];
   const on = (d) =>
     events
@@ -142,7 +145,9 @@ export function calendar(draw) {
       .map((p) => '<b class="dot p' + p + '"></b>')
       .join("");
     grid += btn(
-      +d.slice(8) + "<div>" + dots + "</div>",
+      +d.slice(8) +
+        (duty.has(d) ? '<i class="fire" aria-label="현우 근무">🚒</i>' : "") +
+        "<div>" + dots + "</div>",
       () => pick(d),
       d === date ? "on" : d === today() ? "now" : "",
     );
@@ -179,6 +184,9 @@ export function calendar(draw) {
     "</div><h3>" +
     date +
     "</h3>" +
+    (duty.has(date)
+      ? line("🚒 현우 근무", "09:00 ~ 다음날 09:00 · 눌러서 바꾸기", () => schedule(draw), "p1")
+      : "") +
     (on(date)
       .map((x) => entry(x, date))
       .join("") || emptyAction("일정이 없어요", "＋ 이날 일정 추가", () => eventForm())) +

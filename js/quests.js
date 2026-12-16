@@ -16,6 +16,7 @@ import { btn, modal, dialog, tag, form, empty, emptyAction, esc, line } from "./
 import { pix } from "./pixels.js";
 import { celebrate, onPropTap, status } from "./mood.js";
 import { startRow, startTask, minutesFor, usual, avoided, splitTask } from "./start.js";
+import { phase, PHASE, onDay, shiftLine, seedBaby } from "./shift.js";
 let filter = 0,
   redraw = () => {};
 // 집 위 소품을 누르면: 필터를 풀고 그 퀘스트로 스크롤 + 잠깐 강조
@@ -50,7 +51,12 @@ function chip(p) {
       L.level +
       "</em></b><small>면제권 " +
       tickets +
-      '</small><i class="mini"><i style="width:' +
+      "</small>" +
+      // 현우 칩: 지금 근무 상태 (🚒 근무 중 등)
+      (p === 1 && phase()
+        ? '<small class="phase">' + PHASE[phase()].slice(0, 2).join(" ") + "</small>"
+        : "") +
+      '<i class="mini"><i style="width:' +
       Math.round((100 * L.into) / L.need) +
       '%"></i></i></span>',
     () => rewards(p),
@@ -244,6 +250,12 @@ export function quest(type, x) {
       ["title", "할 일"],
       ["who", "담당", names],
       ["freq", "반복", ["데일리", "주간"]],
+      [
+        "on",
+        "하는 날",
+        ["매일", "현우 집에 있는 날 (퇴근날·비번날)", "현우 비번날만"],
+        x.on || 0,
+      ],
     ],
     (v) => {
       if (
@@ -255,6 +267,7 @@ export function quest(type, x) {
         ...v,
         who: +v.who,
         freq: +v.freq,
+        on: +v.on,
       });
     },
     !done(x, 0) && !done(x, 1),
@@ -398,6 +411,8 @@ let late = new Set();
 export function tasks(type, draw) {
   redraw = draw;
   late = new Set(type === "task" ? status().late : []);
+  // 처음 한 번: 현우 일정에 맞춘 단하 등원·하원 퀘스트 만들기
+  if (type === "baby") queueMicrotask(() => seedBaby().catch(() => {}));
   if (type === "baby" && !rows("baby").length) {
     const suggestions = [
       ["잠자리 책 읽기", 0],
@@ -434,9 +449,15 @@ export function tasks(type, draw) {
       .join("") +
     "</div>" +
     (type === "task" ? tools() : "") +
+    // 현우 근무 상태 한 줄 (누르면 근무 일정)
+    shiftLine(draw) +
     [0, 1]
       .map((i) => {
-        const list = (type === "task" ? worklist() : rows(type)).filter(
+        const list = (
+          type === "task"
+            ? worklist()
+            : rows(type).filter((q) => done(q, 0) || done(q, 1) || onDay(q.on))
+        ).filter(
           (q) => q.freq === i && (!filter || q.who === (filter === 1 ? me : 2)),
         );
         return (

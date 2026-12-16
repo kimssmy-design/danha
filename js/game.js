@@ -1,4 +1,5 @@
 import { dateNow, testing } from "./mode.js";
+import { homeDays } from "./shift.js";
 import { data, save, villageData, mutate } from "./store.js";
 export const names = ["선영", "현우", "함께"],
   writers = ["seonyeong", "hyunwoo", "gongyong"];
@@ -171,10 +172,11 @@ export async function settle() {
   }
 }
 
-export function target(p, w = monday(today())) {
-  return (
+export function target(p, w = monday(today()), raw = false) {
+  const goal =
     data
       .filter((x) => x.c === "targets" && x.owner === p && x.week <= w)
-      .sort((a, b) => b.week.localeCompare(a.week))[0]?.goal ?? 15
-  );
+      .sort((a, b) => b.week.localeCompare(a.week))[0]?.goal ?? 15;
+  // 현우는 집에 있는 날 수만큼만 (예: 7일 중 5일 → 15건의 5/7 = 11건)
+  return p === 1 && !raw ? Math.ceil((goal * homeDays(w)) / 7) : goal;
 }

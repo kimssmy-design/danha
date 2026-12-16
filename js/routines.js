@@ -12,6 +12,7 @@ import {
 } from "./game.js";
 import { btn, modal, form, line, empty, esc } from "./ui.js";
 import { defaultStep } from "./start.js";
+import { away, onDay } from "./shift.js";
 export const levels = ["쉬움", "보통", "어려움", "특별"],
   pay = [
     [5, 2],
@@ -29,7 +30,11 @@ const rules = [
   "매달 첫 일",
   "분기 첫 토",
   "요청 금",
+  "현우 집에 있는 날",
+  "현우 비번날",
 ];
+// 매일 갱신되는 반복 (나머지는 주간·정기)
+const daily = ["매일", "평일", "현우 집에 있는 날", "현우 비번날"];
 export const ruleLabel = (r) =>
   ({ "요청 금": "금요일 수령 확인", 주간: "매주 월요일 갱신" })[r] || r;
 const rule = (q) => q.rule || (q.freq ? "주간" : "매일");
@@ -42,6 +47,8 @@ export function due(q, d = today()) {
     month = +d.slice(5, 7);
   if ([0, 6].includes(wd) && q.weekend === "-") return false;
   if (r === "평일") return wd !== 0 && wd !== 6;
+  if (r === "현우 집에 있는 날") return onDay(1, d);
+  if (r === "현우 비번날") return onDay(2, d);
   if (r.startsWith("매주 "))
     return (wd + 6) % 7 >= weekdays.indexOf(r.slice(-1));
   if (r === "요청 금") return (wd + 6) % 7 >= 4;
@@ -54,8 +61,9 @@ export function due(q, d = today()) {
   }
   return true;
 }
+// 함께 하는 일은 둘 다 끝내야 완료. 단, 현우 근무날엔 선영 몫만 보면 돼요.
 export const complete = (q) =>
-  q.who === 2 ? done(q, 0) && done(q, 1) : done(q, 0);
+  q.who === 2 ? done(q, 0) && (done(q, 1) || away()) : done(q, 0);
 function flag(q) {
   return rows("response").find(
     (x) => x.id === "blanket_" + q.id + "_" + monday(today()),
@@ -64,6 +72,8 @@ function flag(q) {
 export function active(q) {
   if (done(q, 0) || done(q, 1)) return true;
   if (!due(q)) return false;
+  // 현우 근무날: 현우 담당 일은 쉬어요 (밀림·재촉 없음)
+  if (q.who === 1 && away()) return false;
   if (rule(q) === "요청 금" && (!flag(q)?.yes || day(today()) === 5))
     return false;
   if (
@@ -139,7 +149,7 @@ export function editTask(
         ...v,
         level: +v.level,
         who: +v.who,
-        freq: ["매일", "평일"].includes(v.rule) ? 0 : 1,
+        freq: daily.includes(v.rule) ? 0 : 1,
       });
     },
     !has,
@@ -149,13 +159,14 @@ function settings() {
   const week = monday(today());
   form(
     names[me] + " 주간 목표",
-    { c: "targets", id: me + "_" + week, owner: me, week, goal: target(me) },
+    { c: "targets", id: me + "_" + week, owner: me, week, goal: target(me, week, true) },
     [
       [
         "goal",
-        "이번 주부터 적용할 횟수",
+        // 현우는 7일 기준 횟수를 적으면 집에 있는 날만큼 자동으로 줄어요
+        me === 1 ? "7일 기준 횟수 (근무날만큼 자동으로 줄어요)" : "이번 주부터 적용할 횟수",
         "number",
-        target(me),
+        target(me, week, true),
         'min="1" max="999"',
       ],
     ],

@@ -11,6 +11,7 @@ import { today, rows, done, monday, shift, names, writers } from "./game.js";
 import { actor, data, save } from "./store.js";
 import { now } from "./mode.js";
 import { btn, modal, dialog } from "./ui.js";
+import { phase, kind } from "./shift.js";
 
 // ── 그림 칸 위치 ──
 // cats.png: 위 샤샤, 아래 샤워 / 왼쪽부터 기쁨 · 서운함 · 삐침
@@ -108,7 +109,9 @@ function lastDay(q, d) {
 export function deadline(q, d = today()) {
   if (q.freq) return at(lastDay(q, d), "20:00");
   const s = slot(q);
-  return s && s !== "-" ? at(d, s) + 3600000 : at(d, "20:00");
+  const t = s && s !== "-" ? at(d, s) + 3600000 : at(d, "20:00");
+  // 현우 퇴근날: 오전엔 일하고 자는 중이라, 현우 일은 저녁 8시 전엔 밀리지 않아요
+  return q.who === 1 && kind(d) === "after" ? Math.max(t, at(d, "20:00")) : t;
 }
 
 // ── 지금 상태 계산 ──
@@ -122,11 +125,15 @@ export function status() {
   const late = list
     .filter((q) => !complete(q) && t >= deadline(q, d))
     .sort((a, b) => deadline(a, d) - deadline(b, d));
-  const mine = late.filter((q) => (q.who === 2 ? !done(q, p) : q.who === p));
+  // 현우가 근무 중이거나 자는 중이면 현우를 재촉하지 않아요
+  const busy = p === 1 && ["duty", "sleep"].includes(phase());
+  const mine = busy ? [] : late.filter((q) => (q.who === 2 ? !done(q, p) : q.who === p));
   const kinds = [...new Set(late.map(kindOf))];
   const props = kinds.slice(0, 2).map((k) => ({ kind: k, q: late.find((q) => kindOf(q) === k) }));
   const hours = mine.length ? (t - deadline(mine[0], d)) / 3600000 : 0;
-  const level = !mine.length ? 0 : hours >= 4 || mine.length >= 3 ? 3 : hours >= 2 || mine.length >= 2 ? 2 : 1;
+  let level = !mine.length ? 0 : hours >= 4 || mine.length >= 3 ? 3 : hours >= 2 || mine.length >= 2 ? 2 : 1;
+  // 현우 근무날엔 선영 혼자 육아 중이라 고양이가 서운해하는 데까지만 (삐치지 않아요)
+  if (p === 0 && phase() === "duty") level = Math.min(level, 1);
   const myList = list.filter((q) => q.who === p || q.who === 2);
   const clear = myList.length > 0 && myList.every((q) => done(q, p)) && !late.length;
   return { late, mine, props, level, clear, all: list };
@@ -204,6 +211,17 @@ function catSprite(cat, face) {
   );
 }
 
+// 현우 근무 주기에 맞춘 한 줄 [샤샤, 샤워]
+const SHIFT = {
+  duty: ["근무 잘 다녀와. 집은 내가 지킬게.", "불 끄러 간 집사 최고다옹! 집은 내가 지킨다옹!"],
+  sleep: ["자. 아무도 안 깨울게.", "쉿… 집사 자는 중이다옹. 나도 옆에서 잘 거다옹."],
+  solo: ["오늘은 혼자네. 하나만 해도 충분해.", "오늘은 혼자 육아하는 날이다옹! 하나만 해도 대단한 거다옹!"],
+};
+function shiftKey() {
+  const h = phase();
+  if (actor === 1) return h === "duty" || h === "sleep" ? h : "";
+  return h === "duty" ? "solo" : "";
+}
 // 집 그림 위 레이어 + 청결도 별 + 고양이 한 줄
 export function moodZone() {
   const s = status(),
@@ -246,6 +264,11 @@ export function moodZone() {
     face = "happy";
     key = "clear";
     text = pick(L.clear, today());
+  } else if (!night && SHIFT[shiftKey()]) {
+    // 현우 근무·잠 / 선영 혼자 육아하는 날: 재촉 대신 응원 한 줄
+    face = "happy";
+    key = shiftKey();
+    text = SHIFT[key][cat];
   } else if (rest && !night) {
     // 쉬는 날: 재촉 대신 쉬자는 말 (여기서 고양이를 눌러 끌 수 있어요)
     face = "happy";
