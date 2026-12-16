@@ -1,0 +1,168 @@
+import { catalog } from "./catalog.js";
+import { shared, key } from "./mode.js";
+import { edit } from "./offline.js";
+import { firebaseConfig, ENTRIES_COLLECTION } from "./config.js";
+export const demo = !shared;
+export let me,
+  data = [];
+let db,
+  F,
+  refresh,
+  uid,
+  cache = {};
+const collections = ["entries", "items", "claims", "weeks", "targets"];
+const channel =
+  demo && typeof BroadcastChannel !== "undefined"
+    ? new BroadcastChannel(key)
+    : null;
+if (channel)
+  channel.onmessage = async () => {
+    if (refresh) {
+      data = await edit((v) => v);
+      refresh();
+    }
+  };
+export async function local(user, draw) {
+  actor = me = user;
+  refresh = draw;
+  data = await edit((v) => v ?? catalog);
+  draw();
+}
+export async function connect(register, draw, error) {
+  refresh = draw;
+  const sdk = (n) =>
+    import("https://www.gstatic.com/firebasejs/11.10.0/firebase-" + n + ".js");
+  const [A, B, C] = await Promise.all(["app", "auth", "firestore"].map(sdk));
+  F = C;
+  const app = A.initializeApp(firebaseConfig),
+    auth = B.getAuth(app);
+  db = F.getFirestore(app);
+  await auth.authStateReady();
+  uid = (auth.currentUser || (await B.signInAnonymously(auth)).user).uid;
+  const member = await F.getDocFromServer(F.doc(db, "members", uid));
+  if (!member.exists() || ![0, 1].includes(member.data().who))
+    return register(uid);
+  actor = me = member.data().who;
+  localStorage.danhaUser = me;
+  await F.runTransaction(db, async (tx) => {
+    const marker = F.doc(db, "items", "home-initialized");
+    if ((await tx.get(marker)).exists()) return;
+    for (const { id, c, ...v } of catalog) tx.set(F.doc(db, c, id), v);
+    tx.set(marker, { type: "setup" });
+  });
+  const loaded = new Set();
+  for (const c of collections)
+    F.onSnapshot(
+      F.collection(db, c === "entries" ? ENTRIES_COLLECTION : c),
+      { includeMetadataChanges: true },
+      (s) => {
+        // 처음 한 번은 서버에서 받은 데이터로 시작해요 (빈 캐시로 그리지 않게).
+        // 그 뒤로는 내가 방금 저장한 내용(아직 서버 확인 전)도 바로 화면에 반영해요.
+        if (!loaded.has(c)) {
+          if (s.metadata.fromCache) return;
+          loaded.add(c);
+        } else if (!s.docChanges().length) return; // 내용 변화 없는 알림은 건너뛰기
+        cache[c] = s.docs.map((d) => ({ ...d.data(), id: d.id, c }));
+        if (loaded.size === collections.length) {
+          data = Object.values(cache).flat();
+          safeDraw();
+        }
+      },
+      error,
+    );
+}
+// 화면 그리기에서 오류가 나면 조용히 멈추지 않고 알려줘요
+let shown = "";
+function safeDraw() {
+  try {
+    refresh();
+  } catch (e) {
+    console.error(e);
+    if (shown !== e.message) {
+      shown = e.message;
+      alert("화면을 그리다 문제가 생겼어요: " + e.message);
+    }
+  }
+}
+// 서버 확인을 기다리지 않고 내 기기 화면에 먼저 반영 (가족 공유 모드)
+function patch(c, id, v) {
+  if (!cache[c]) return;
+  cache[c] = cache[c].filter((x) => x.id !== id);
+  if (v) cache[c].push({ ...v, id, c });
+  data = Object.values(cache).flat();
+  safeDraw();
+}
+export async function save(row, remove = false, create = false) {
+  const { id = crypto.randomUUID(), c = "items", ...v } = row;
+  if (demo) {
+    data = await edit((data) => {
+      const old = data.find((x) => x.id === id && x.c === c);
+      if (c === "claims" && old && old.status !== "대기")
+        throw Error("이미 처리된 신청이에요");
+      if (create && old) throw Error("이미 처리됐어요");
+      const next = data.filter((x) => x !== old);
+      if (!remove) next.push({ ...v, c, id });
+      return next;
+    });
+    channel?.postMessage(1);
+    refresh();
+    return;
+  }
+  const ref = F.doc(db, c, id);
+  if (remove) {
+    await F.deleteDoc(ref);
+    return patch(c, id, null);
+  }
+  if (c === "entries" && !row.id) v.createdAt = F.serverTimestamp();
+  if (c === "targets" || v.type === "response") return F.setDoc(ref, v);
+  if (create) {
+    // 중복 방지용 트랜잭션은 화면 자동 반영이 안 돼서, 끝나면 직접 반영해요
+    await F.runTransaction(db, async (t) => {
+      if ((await t.get(ref)).exists()) throw Error("이미 처리됐어요");
+      t.set(ref, v);
+    });
+    return patch(c, id, v);
+  }
+  return row.id && !["weeks", "claims"].includes(c) && !create
+    ? F.updateDoc(ref, v)
+    : F.setDoc(ref, v);
+}
+
+export let actor;
+export function switchActor() {
+  actor = 1 - actor;
+  refresh();
+}
+export function villageData() {
+  return data.find((x) => x.c === "items" && x.id === "family-rpg") || {};
+}
+export async function mutate(change) {
+  const id = "family-rpg",
+    c = "items",
+    expected = villageData().revision || 0;
+  function apply(old = {}) {
+    if ((old.revision || 0) !== expected)
+      throw Error("가족이 먼저 변경했어요. 다시 열어 주세요.");
+    const v = structuredClone(old);
+    delete v.id;
+    delete v.c;
+    change(v);
+    return { ...v, type: "village", revision: expected + 1 };
+  }
+  if (demo) {
+    data = await edit((list) => {
+      const old = list.find((x) => x.c === c && x.id === id);
+      return [...list.filter((x) => x !== old), { ...apply(old), c, id }];
+    });
+    channel?.postMessage(1);
+  } else {
+    const ref = F.doc(db, c, id);
+    const result = await F.runTransaction(db, async (t) => {
+      const v = apply((await t.get(ref)).data());
+      t.set(ref, v);
+      return v;
+    });
+    if ((villageData().revision || 0) < result.revision) return patch(c, id, result);
+  }
+  refresh();
+}
