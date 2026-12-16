@@ -296,3 +296,23 @@ body nav .item {
   height: 24px;
   margin-bottom: 1px;
 }
+
+/* 주간 도장판(5칸): 한 줄에 5개 */
+.weekGifts {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+.weekGifts .stamp:last-child {
+  grid-column: auto;
+  grid-template-columns: 1fr;
+  gap: 0;
+}
+.weekGifts .stamp small {
+  grid-column: auto;
+  font-size: 11px;
+  line-height: 1.2;
+}
+.weekGifts .stamp {
+  padding: 3px 1px;
+  min-height: 72px;
+  word-break: keep-all;
+}
