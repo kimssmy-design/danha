@@ -53,6 +53,29 @@ export function expense(
       }),
   );
 }
+// 3초 기록: 금액만 넣고 끝. 분류는 나중에 "미분류"를 눌러 정해요.
+export const UNSORTED = "❔미분류";
+export function quickExpense() {
+  form(
+    "금액만 빠르게",
+    { amount: "" },
+    [["amount", "금액 (원)", "number", "", 'min="1" max="99999999999" inputmode="numeric" autofocus']],
+    (v) =>
+      save({
+        date: today(),
+        category: UNSORTED,
+        amount: +v.amount,
+        method: "card",
+        writer: writers[me],
+        loggedBy: writers[me],
+        owner: me,
+        coins: 2,
+        c: "entries",
+        time: now(),
+      }),
+    false,
+  );
+}
 export function ledger(draw) {
   const all = data.filter((x) => x.c === "entries"),
     list = all
@@ -64,6 +87,9 @@ export function ledger(draw) {
             (a.createdAt?.seconds || a.time / 1000 || 0),
       );
   const sum = (l) => l.reduce((n, x) => n + Number(x.amount), 0);
+  const unsorted = all
+    .filter((x) => x.category === UNSORTED)
+    .sort((a, b) => b.date.localeCompare(a.date));
   const dining = sum(
     all.filter(
       (x) => x.date?.startsWith(month) && x.category === CATEGORIES[1],
@@ -144,7 +170,15 @@ export function ledger(draw) {
             }),
           )
           .join("")
-      : list
+      : // 분류를 아직 안 정한 기록이 있으면 맨 위에 한 줄로 알려줘요
+        (unsorted.length
+          ? line(
+              UNSORTED + " " + unsorted.length + "건",
+              "눌러서 분류 정하기 (가장 오래된 것부터)",
+              () => expense(unsorted[unsorted.length - 1]),
+            )
+          : "") +
+        list
           .map((x) =>
             line(
               (x.memo || x.category) + " · " + money(+x.amount),

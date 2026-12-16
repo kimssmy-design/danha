@@ -15,7 +15,7 @@ import { $, btn, modal, esc } from "./ui.js";
 import { pix } from "./pixels.js";
 import { questJump, dashboard, tasks, quest } from "./quests.js";
 import { calendar, eventForm } from "./calendar.js";
-import { ledger, expense } from "./ledger.js";
+import { ledger, expense, quickExpense } from "./ledger.js";
 import { fridge, food, notes, diary } from "./life.js";
 const main = $("main"),
   foot = $("footer"),
@@ -154,6 +154,7 @@ function draw() {
   foot.innerHTML =
     '<div class="actions">' +
     (tab === 0 ? questJump(draw) : "") +
+    (tab === 2 ? btn("＋ 금액만", () => quickExpense()) : "") +
     btn(
       [
         "＋ 퀘스트 추가",

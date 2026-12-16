@@ -15,6 +15,7 @@ import { today, rows, stats, done, doneId, names } from "./game.js";
 import { btn, modal, dialog, tag, form, empty, emptyAction, esc, line } from "./ui.js";
 import { pix } from "./pixels.js";
 import { celebrate, onPropTap, status } from "./mood.js";
+import { startRow, startTask, minutesFor, usual, avoided, splitTask } from "./start.js";
 let filter = 0,
   redraw = () => {};
 // 집 위 소품을 누르면: 필터를 풀고 그 퀘스트로 스크롤 + 잠깐 강조
@@ -281,7 +282,9 @@ function task(q) {
     monthly = /매달|분기/.test(q.rule),
     duo = q.who === 2,
     xp = monthly ? 50 : q.freq ? 30 : duo ? 20 : 10,
-    coins = monthly ? 25 : q.freq ? 15 : duo ? 10 : q.type === "baby" ? 3 : 5;
+    coins = monthly ? 25 : q.freq ? 15 : duo ? 10 : q.type === "baby" ? 3 : 5,
+    started = !hit && startRow(q),
+    typical = usual(q);
   async function check(skip) {
     if (hit) {
       if (hit.owner !== me) throw Error("완료한 사람이 취소할 수 있어요");
@@ -301,7 +304,8 @@ function task(q) {
       sound();
       if (!skip) celebrate(q);
       const L = levelOf(me),
-        up = !skip && L.into + xp >= L.need;
+        up = !skip && L.into + xp >= L.need,
+        minutes = skip ? 0 : minutesFor(q);
       await save(
         {
           id: doneId(q, me),
@@ -318,10 +322,13 @@ function task(q) {
           skip,
           xp: skip ? 0 : xp,
           coins: skip ? 0 : coins,
+          // 첫 걸음을 누르고 시작했다면 걸린 분을 남겨요 ("평소 N분"에 쓰여요)
+          ...(minutes ? { minutes } : {}),
         },
         false,
         true,
       );
+      if (started) await save(started, true);
       reward(up);
       document.querySelector(".reward")?.remove();
       const fx = document.createElement("div");
@@ -356,6 +363,10 @@ function task(q) {
           q.type === "task" ? slot(q) : "",
           q.type === "task" && q.freq ? ruleLabel(q.rule) : "",
           q.level >= 2 ? "★ " + levels[q.level] : "",
+          started
+            ? "▶ " + new Date(started.time).toTimeString().slice(0, 5) + " 시작"
+            : "",
+          typical ? "평소 " + typical + "분" : "",
           hit ? (hit.skip ? "면제" : "✔ 완료") : "",
         ]
           .filter(Boolean)
@@ -370,6 +381,13 @@ function task(q) {
       () => quest(q.type, q),
       "plain",
     ) +
+    // 첫 걸음으로 시작하기 · 계속 밀리는 일은 반으로 나누기
+    // (자리가 좁아서 둘 중 하나만: 계속 밀리던 일이면 "나눌까"를 먼저)
+    (!hit && mine && avoided(q)
+      ? btn("✂<small>나눌까</small>", () => splitTask(q), "stepBtn")
+      : !hit && mine && q.type === "task" && !started
+        ? btn("👣<small>시작</small>", () => startTask(q), "stepBtn")
+        : "") +
     (!hit && mine && stats(me).tickets
       ? btn("면제", () => confirm("보상 없이 면제할까요?") && check(true))
       : "") +

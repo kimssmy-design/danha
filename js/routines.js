@@ -11,6 +11,7 @@ import {
   period,
 } from "./game.js";
 import { btn, modal, form, line, empty, esc } from "./ui.js";
+import { defaultStep } from "./start.js";
 export const levels = ["쉬움", "보통", "어려움", "특별"],
   pay = [
     [5, 2],
@@ -95,6 +96,13 @@ export function editTask(
       ["level", "난이도", levels],
       ["rule", "반복", list, rule(q)],
       ["timeSlot", "기본 시각 (선택)", "time", q.timeSlot, "optional"],
+      [
+        "firstStep",
+        "첫 걸음 (선택 · 30초면 되는 첫 동작)",
+        "text",
+        q.firstStep || "",
+        'optional maxlength="40" placeholder="' + esc(defaultStep(q.title)) + '"',
+      ],
       [
         "noWeekend",
         "주말 설정",

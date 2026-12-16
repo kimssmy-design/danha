@@ -316,3 +316,21 @@ body nav .item {
   min-height: 72px;
   word-break: keep-all;
 }
+
+/* 첫 걸음 · 나눌까 작은 버튼 (퀘스트 줄 오른쪽) */
+.task .stepBtn {
+  flex: none;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 2px 4px;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  font-size: 16px;
+  line-height: 1;
+}
+.task .stepBtn small {
+  margin-top: 3px;
+  font-size: 12px;
+}
