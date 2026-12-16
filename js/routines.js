@@ -9,6 +9,7 @@ import {
   names,
   target,
   period,
+  doneId,
 } from "./game.js";
 import { btn, modal, form, line, empty, esc } from "./ui.js";
 import { defaultStep } from "./start.js";
@@ -61,9 +62,8 @@ export function due(q, d = today()) {
   }
   return true;
 }
-// 함께 하는 일은 둘 다 끝내야 완료. 단, 현우 근무날엔 선영 몫만 보면 돼요.
-export const complete = (q) =>
-  q.who === 2 ? done(q, 0) && (done(q, 1) || away()) : done(q, 0);
+// 함께 하는 일도 한 사람만 하면 완료예요.
+export const complete = (q) => done(q, 0);
 function flag(q) {
   return rows("response").find(
     (x) => x.id === "blanket_" + q.id + "_" + monday(today()),
@@ -91,6 +91,17 @@ export function worklist() {
         (slot(a) || "23:59").localeCompare(slot(b) || "23:59") ||
         (a.order ?? 100) - (b.order ?? 100),
     );
+}
+// 담당이 바뀌면 이번 기간 완료 기록의 이름표(id)도 새 담당 방식에 맞게 옮겨요
+// (혼자 담당은 "_one", 함께는 "_0"·"_1"로 사람마다 따로 기록해요)
+async function moveDone(q, who) {
+  const olds = [...new Set([done(q, 0), done(q, 1)].filter(Boolean))];
+  for (const old of olds) {
+    const id = doneId({ ...q, who }, old.owner);
+    if (id === old.id) continue;
+    await save({ ...old, id, c: "items" });
+    await save(old, true);
+  }
 }
 export function editTask(
   q = { type: "task", who: me, level: 1, rule: "매일" },
@@ -131,11 +142,13 @@ export function editTask(
         ? [["chain", "빨래 순서", ["독립 실행", "순서 유지"], 1, "advanced"]]
         : []),
     ],
-    (v) => {
-      if (has && (+v.who !== q.who || v.rule !== rule(q)))
-        throw Error(
-          "이미 완료한 일이에요. 담당이나 반복을 바꾸려면 먼저 완료를 취소하세요.",
-        );
+    async (v) => {
+      // 반복은 완료 기록의 기간이 달라져서 그대로 막고, 담당은 완료 기록을 옮겨서 바꿔요
+      if (has && v.rule !== rule(q))
+        throw Error("이미 완료한 일이에요. 반복을 바꾸려면 먼저 완료를 취소하세요.");
+      const who = +v.who;
+      if (has && who !== q.who && done(q, 0) !== done(q, 1))
+        throw Error("오늘 둘 다 끝낸 일이라 지금은 혼자 담당으로 바꿀 수 없어요. 내일 바꿔 주세요.");
       if (
         v.noWeekend === "1" &&
         ["매주 일", "매주 토", "요청 금"].includes(v.rule)
@@ -145,6 +158,7 @@ export function editTask(
       if (v.chain === "0") v.step = 0;
       delete v.chain;
       delete v.noWeekend;
+      if (has && who !== q.who) await moveDone(q, who);
       return save({
         ...v,
         level: +v.level,

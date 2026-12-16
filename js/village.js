@@ -1,5 +1,6 @@
 import { now } from "./mode.js";
 import { btn, modal, dialog } from "./ui.js";
+import { phase } from "./shift.js";
 export function portrait(p, size) {
   return (
     '<i class="face face' +
@@ -92,7 +93,9 @@ function render() {
   const [s, t] = clock(),
     garden = document.querySelector(".garden"),
     b = document.querySelector(".weather");
-  if (garden) garden.className = "garden season" + s + " time" + t;
+  // 현우 근무 중이면 근무복 그림으로 (art/spring_duty.png · art/seasons_duty.png)
+  if (garden)
+    garden.className = "garden season" + s + " time" + t + (phase() === "duty" ? " duty" : "");
   if (b)
     b.textContent =
       (choice < 0 ? "자동 " : "") + seasons[s] + " ▾";

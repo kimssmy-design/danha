@@ -388,3 +388,12 @@ button.shiftLine {
   box-shadow: none;
 }
 .task .heart.on { color: #e0496a; }
+
+/* ── 현우 근무 중: 근무복 메인 그림 ──
+   새 그림이 아직 없으면 뒤에 깔린 원래 그림이 그대로 보여요 */
+.garden.duty .panorama {
+  background-image: url(../art/spring_duty.png), url(../art/spring.png);
+}
+.garden.duty:not(.season0) .panorama {
+  background-image: url(../art/seasons_duty.png), url(../art/seasons.png);
+}

@@ -310,6 +310,9 @@ function task(q) {
         )
           throw Error("뒤 단계의 완료부터 취소해 주세요");
         await save(hit, true);
+        // 함께 퀘스트에서 상대가 받은 도움 XP도 같이 취소
+        const assist = data.find((x) => x.c === "items" && x.id === "assist_" + hit.id);
+        if (assist) await save(assist, true);
       }
     } else {
       if (!mine) throw Error("담당자만 완료할 수 있어요");
@@ -342,6 +345,20 @@ function task(q) {
         true,
       );
       if (started) await save(started, true);
+      // 함께 퀘스트: 먼저 끝낸 사람이 20 XP, 상대도 10 XP (용돈 포인트는 끝낸 사람만)
+      if (duo && !skip)
+        await save({
+          id: "assist_" + doneId(q, me),
+          type: "assist",
+          owner: 1 - me,
+          title: q.title,
+          kind: q.type,
+          xp: 10,
+          coins: 0,
+          date: today(),
+          time: now(),
+        });
+
       reward(up);
       document.querySelector(".reward")?.remove();
       const fx = document.createElement("div");
@@ -369,7 +386,7 @@ function task(q) {
       esc(q.title) +
         " " +
         // 누구든 퀘스트는 끝낸 사람 이름을 보여줘요
-        tag(hit && q.who === 3 ? hit.owner : q.who) +
+        tag(hit && q.who >= 2 ? hit.owner : q.who) +
         "<small>" +
         // 목록에는 시각·반복 규칙만. 보상은 체크할 때 "+XP" 알림으로 보여줘요.
         // 난이도는 어려움·특별일 때만 ★로 표시
@@ -388,9 +405,7 @@ function task(q) {
           .join(" · ") +
         // 마감이 지났고 내 몫이 남았으면 "지남" 표시
         (!hit && late.has(q) ? ' · <span class="over">지남</span>' : "") +
-        (q.who === 2 && done(q, 1 - me)
-          ? " / " + names[1 - me] + " 완료"
-          : "") +
+
         "</small>",
       () => quest(q.type, q),
       "plain",

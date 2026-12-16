@@ -9,7 +9,15 @@ export const shift = (d, n) =>
 export const day = (d) => new Date(d).getUTCDay();
 export const monday = (d) => shift(d, -((day(d) + 6) % 7));
 export const rows = (t) => data.filter((x) => x.c === "items" && x.type === t);
-export const done = (q, p) => rows("done").find((x) => x.id === doneId(q, p));
+// 완료 기록 찾기. "함께" 퀘스트도 이제 한 사람만 하면 완료예요.
+// (예전 방식으로 사람마다 따로 남긴 기록 "_0"·"_1"도 완료로 봐요)
+export const done = (q, p) => {
+  const list = rows("done"),
+    one = list.find((x) => x.id === doneId(q, p));
+  if (one || q.who !== 2) return one;
+  const old = (o) => list.find((x) => x.id === [q.id, period(q), o].join("_"));
+  return old(p) || old(1 - p);
+};
 export function period(q, d = today()) {
   if (!q.freq) return d;
   if (q.rule?.startsWith("매달")) return d.slice(0, 7);
@@ -18,7 +26,7 @@ export function period(q, d = today()) {
   return monday(d);
 }
 export const doneId = (q, p) =>
-  [q.id, period(q), q.who === 2 ? p : "one"].join("_");
+  [q.id, period(q), "one"].join("_");
 export function stats(p) {
   const list = data.filter(
       (x) =>
@@ -29,7 +37,7 @@ export function stats(p) {
   const xp = list
     .filter(
       (x) =>
-        ["done", "practice", "note", "bonus"].includes(x.type) ||
+        ["done", "practice", "note", "bonus", "assist"].includes(x.type) ||
         x.c === "entries",
     )
     .reduce(
