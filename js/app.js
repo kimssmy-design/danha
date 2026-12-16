@@ -8,6 +8,7 @@ import { data, save } from "./store.js";
 import { form } from "./ui.js";
 import { soundMenu } from "./audio.js";
 import { scene, mount, portrait } from "./village.js";
+import { afterDraw } from "./mood.js";
 import { demo, connect, local, me } from "./store.js";
 import { today, settle, names, shift } from "./game.js";
 import { $, btn, modal, esc } from "./ui.js";
@@ -149,6 +150,7 @@ function draw() {
     ][tab]();
   main.dataset.page = tab;
   mount();
+  afterDraw();
   foot.innerHTML =
     '<div class="actions">' +
     (tab === 0 ? questJump(draw) : "") +

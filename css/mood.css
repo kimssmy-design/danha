@@ -1,0 +1,195 @@
+/* ─────────────────────────────────────────────
+   샤샤와 샤워의 집 지키기 (고양이 기분 + 집 청결도)
+   그림: art/cats.png, art/chores.png (3열 2행 시트)
+   ───────────────────────────────────────────── */
+.rpg {
+  position: relative;
+}
+
+/* 집 그림 위에 겹치는 레이어. 위치는 mood.js가 집 그림에 맞춰요.
+   집 버튼 안에 버튼을 넣지 않으려고 형제 요소로 겹쳐 둬요. */
+.moodZone .props {
+  position: absolute;
+  pointer-events: none;
+}
+.moodZone .prop {
+  position: absolute;
+  bottom: -8px;
+  width: 44px;
+  height: 44px;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  pointer-events: auto;
+  cursor: pointer;
+}
+.moodZone .prop.a {
+  left: 0;
+}
+.moodZone .prop.b {
+  right: 0;
+}
+.moodZone .prop > i {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: url(../art/chores.png) var(--x) var(--y) / 300% 200% no-repeat;
+  image-rendering: pixelated;
+  filter: drop-shadow(0 1px 0 #3b1d0e);
+}
+.moodZone button.prop:active > i {
+  transform: translateY(1px);
+}
+/* 완료 직후 반짝임: 1초 동안 커졌다가 사라져요 */
+.moodZone .prop.sparkle {
+  pointer-events: none;
+  animation: moodSparkle 1s steps(5) forwards;
+}
+.moodZone .prop.sparkle.calm {
+  animation: moodTwinkle 2.4s steps(2) infinite;
+}
+@keyframes moodSparkle {
+  0% { transform: scale(0.6); opacity: 1; }
+  60% { transform: scale(1.2); opacity: 1; }
+  100% { transform: scale(1.3); opacity: 0; }
+}
+@keyframes moodTwinkle {
+  50% { opacity: 0.45; }
+}
+
+/* 집 청결도 별 3칸 (가족 공통) */
+.moodZone .clean {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 48px;
+  height: 44px;
+  min-height: 0;
+  padding: 3px 0 0 5px;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  text-align: left;
+  vertical-align: top;
+  display: block;
+  line-height: 1;
+  pointer-events: auto;
+  cursor: pointer;
+  font-size: 12px;
+  letter-spacing: 1px;
+  color: #ffd354;
+  text-shadow: 0 1px #3b1d0e, 1px 0 #3b1d0e;
+}
+.moodZone .clean .off {
+  color: rgba(255, 243, 208, 0.55);
+}
+
+/* 고양이 한 줄 + 말풍선 */
+.moodline {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  margin: 8px 0 4px;
+  text-align: left;
+}
+.moodline .cat {
+  flex: none;
+  width: 52px;
+  height: 52px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+.moodline .catFace {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: url(../art/cats.png) var(--x) var(--y) / 300% 200% no-repeat;
+  image-rendering: pixelated;
+}
+.moodline .bubble {
+  position: relative;
+  flex: 1;
+  margin: 0 0 6px;
+  padding: 6px 9px;
+  font-size: var(--fs-sm, 14px);
+  line-height: 1.4;
+  word-break: keep-all;
+  background: #fffaf0;
+  border: 2px solid #61361f;
+  border-radius: 4px;
+  box-shadow: 0 2px #61361f;
+  color: #3b1d0e;
+  animation: moodPop 0.25s steps(3);
+}
+.moodline .bubble:before {
+  content: "";
+  position: absolute;
+  left: -8px;
+  bottom: 8px;
+  border: 6px solid transparent;
+  border-left: 0;
+  border-right-color: #61361f;
+}
+.moodline .bubble .remind {
+  display: block;
+  color: var(--muted, #7a5a44);
+}
+.moodline .bubble span + .remind {
+  margin-top: 2px;
+}
+@keyframes moodPop {
+  from { transform: translateY(3px); opacity: 0.4; }
+}
+
+/* 내 캐릭터 칩의 "밀림 N" 배지 */
+.chip {
+  position: relative;
+}
+.chip .late {
+  position: absolute;
+  top: -7px;
+  right: -4px;
+  padding: 1px 5px;
+  font-size: 12px;
+  font-style: normal;
+  line-height: 1.4;
+  background: #e0583a;
+  color: #fff;
+  border: 2px solid #61361f;
+  border-radius: 3px;
+}
+
+/* 퀘스트 목록: 지난 일 표시, 소품을 눌렀을 때 강조 */
+.task small .over {
+  color: #c4502c;
+}
+.task.focus {
+  outline: 3px solid #ffd354;
+  outline-offset: 2px;
+  animation: moodFocus 0.6s steps(2) 3;
+}
+@keyframes moodFocus {
+  50% { outline-color: #e0583a; }
+}
+
+/* 단하 탭에서는 집 그림이 숨겨지니 고양이 영역도 숨겨요 */
+main[data-page="4"] .moodZone {
+  display: none;
+}
+
+/* 모션 줄이기 설정을 켠 사람에게는 움직임 없이 */
+@media (prefers-reduced-motion: reduce) {
+  .moodZone .prop.sparkle,
+  .moodline .bubble,
+  .task.focus {
+    animation: none;
+  }
+  .moodZone .prop.sparkle:not(.calm) {
+    opacity: 1;
+  }
+}

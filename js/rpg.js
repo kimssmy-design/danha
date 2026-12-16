@@ -16,6 +16,7 @@ import { btn, modal, dialog, money, form, esc } from "./ui.js";
 import { CATEGORIES } from "./categories.js";
 import { worklist } from "./routines.js";
 import { portrait } from "./village.js";
+import { moodZone } from "./mood.js";
 export function panel() {
   return (
     '<section class="rpg">' +
@@ -32,6 +33,7 @@ export function panel() {
       () => village(),
       "homelink",
     ) +
+    moodZone() +
     '<div class="rline">' +
     btn(names[p] + " 성장", character) +
     btn(

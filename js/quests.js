@@ -14,7 +14,26 @@ import { actor as me, me as registered, data, save } from "./store.js";
 import { today, rows, stats, done, doneId, names } from "./game.js";
 import { btn, modal, dialog, tag, form, empty, emptyAction, esc, line } from "./ui.js";
 import { pix } from "./pixels.js";
-let filter = 0;
+import { celebrate, onPropTap, status } from "./mood.js";
+let filter = 0,
+  redraw = () => {};
+// 집 위 소품을 누르면: 필터를 풀고 그 퀘스트로 스크롤 + 잠깐 강조
+onPropTap((q) => {
+  if (filter) {
+    filter = 0;
+    redraw();
+  }
+  const el = document.querySelector('.task[data-q="' + CSS.escape(q.id) + '"]');
+  if (!el) return;
+  el.scrollIntoView({
+    block: "center",
+    behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",
+  });
+  el.classList.remove("focus");
+  void el.offsetWidth;
+  el.classList.add("focus");
+  setTimeout(() => el.classList.remove("focus"), 2400);
+});
 const pending = (p) =>
   data.find((x) => x.c === "claims" && x.owner === p && x.status === "대기");
 // 홈 화면용 작은 캐릭터 칩: 얼굴 · 이름 · 레벨 · 코인 (누르면 보상함)
@@ -267,6 +286,7 @@ function task(q) {
       if (!mine) throw Error("담당자만 완료할 수 있어요");
       if (skip && stats(me).tickets < 1) throw Error("면제권이 없어요");
       sound();
+      if (!skip) celebrate(q);
       const before = stats(me).xp;
       await save(
         {
@@ -312,6 +332,8 @@ function task(q) {
   return (
     '<div class="task ' +
     (hit ? "mint" : "") +
+    '" data-q="' +
+    esc(q.id) +
     '">' +
     btn(hit ? "✔" : "□", () => check(false), "check") +
     icon(q) +
@@ -331,6 +353,8 @@ function task(q) {
           .filter(Boolean)
           .map(esc)
           .join(" · ") +
+        // 마감이 지났고 내 몫이 남았으면 "지남" 표시
+        (!hit && late.has(q) ? ' · <span class="over">지남</span>' : "") +
         (q.who === 2 && done(q, 1 - me)
           ? " / " + names[1 - me] + " 완료"
           : "") +
@@ -344,7 +368,10 @@ function task(q) {
     "</div>"
   );
 }
+let late = new Set();
 export function tasks(type, draw) {
+  redraw = draw;
+  late = new Set(type === "task" ? status().late : []);
   if (type === "baby" && !rows("baby").length) {
     const suggestions = [
       ["잠자리 책 읽기", 0],
