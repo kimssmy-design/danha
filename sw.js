@@ -18,10 +18,17 @@ self.addEventListener("fetch", (e) => {
     );
     return;
   }
-  if (
-    !/^(art|icons|fonts)\//.test(u.href.slice(self.registration.scope.length))
-  )
+  const path = u.href.slice(self.registration.scope.length);
+  // 코드(js·css)는 폰에 저장된 것을 그냥 쓰지 말고 매번 서버에 "바뀌었나요?"를 물어봐요.
+  // 안 바뀌었으면 짧은 응답만 와서 빠르고, 바뀌었으면 새 파일을 받아요.
+  // (덕분에 푸시한 뒤 앱을 다시 열기만 하면 새 버전이 보여요)
+  if (/^(js|css)\//.test(path) || path.endsWith(".webmanifest")) {
+    e.respondWith(
+      fetch(e.request, { cache: "no-cache" }).catch(() => fetch(e.request)),
+    );
     return;
+  }
+  if (!/^(art|icons|fonts)\//.test(path)) return;
   e.respondWith(
     (async () => {
       const cache = await caches.open(cacheName);
