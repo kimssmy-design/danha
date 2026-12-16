@@ -107,7 +107,9 @@ export function toolbar(m) {
   return (
     '<section class="googlebar">' +
     btn("새로고침", () => sync()) +
-    "<small>" +
+    '<small title="' +
+    esc(status) +
+    '">' +
     esc(status) +
     "</small></section>"
   );

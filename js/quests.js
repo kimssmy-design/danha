@@ -17,30 +17,24 @@ import { pix } from "./pixels.js";
 let filter = 0;
 const pending = (p) =>
   data.find((x) => x.c === "claims" && x.owner === p && x.status === "대기");
-function player(p) {
+// 홈 화면용 작은 캐릭터 칩: 얼굴 · 이름 · 레벨 · 코인 (누르면 보상함)
+function chip(p) {
   const { xp, coins, tickets } = stats(p);
   return btn(
-    '<div class="person">' +
-      portrait(p, 42) +
-      "<span>" +
+    portrait(p, 30) +
+      "<span><b>" +
       names[p] +
-      "<small>LV." +
+      " <em>LV." +
       (1 + Math.floor(xp / 100)) +
-      (p === me ? " ◀ 선택" : "") +
-      '</small></span></div><div class="bar"><i style="width:' +
-      (xp % 100) +
-      '%"></i></div><div class="split">' +
-      (xp % 100) +
-      " XP<span>면제 " +
-      tickets +
-      '</span></div><div class="bar coin"><i style="width:' +
-      Math.min(100, Math.max(0, coins / 10)) +
-      '%"></i></div><div class="cash">' +
-      pix(7, 21) +
+      "</em></b><small>" +
+      pix(7, 14) +
       coins +
-      " / 1000</div>",
+      (tickets ? " · 면제 " + tickets : "") +
+      '</small><i class="mini"><i style="width:' +
+      (xp % 100) +
+      '%"></i></i></span>',
     () => rewards(p),
-    "player p" + p,
+    "chip p" + p + (p === me ? " me" : ""),
   );
 }
 function rewards(p) {
@@ -173,21 +167,14 @@ export function dashboard() {
     return l.filter((x) => done(x, me)).length + "/" + l.length;
   });
   return (
-    '<div><div class="players">' +
-    player(0) +
-    player(1) +
-    '</div><section class="stats">' +
-    ["데일리", "정기", "총 클리어", "연속일"]
-      .map(
-        (s, i) =>
-          "<span>" +
-          s +
-          "<strong>" +
-          [...counts, a.total, a.streak + "일"][i] +
-          "</strong></span>",
-      )
+    '<div><div class="chips">' +
+    chip(0) +
+    chip(1) +
+    '</div><p class="statline">' +
+    ["데일리 " + counts[0], "정기 " + counts[1], "총 " + a.total, "연속 " + a.streak + "일"]
+      .map((t) => "<span>" + t + "</span>")
       .join("") +
-    "</section>" +
+    "</p>" +
     btn(
       names[me] +
         " 이번 주 " +
@@ -233,6 +220,22 @@ export function quest(type, x) {
     },
     !done(x, 0) && !done(x, 1),
   );
+}
+// 집안일 이름에 맞는 아이콘 고르기 (icons.png에 있는 그림 9개 중에서)
+// pix 번호: 2 집 · 3 달력 · 4 지갑 · 5 냉장고 · 6 병아리 · 7 코인 · 8 젖병 · 9 옷 · 11 물뿌리개
+const ICONS = [
+  [/세탁|빨래|건조기|이불|옷|수건/, 9],
+  [/우유|젖병|분유/, 8],
+  [/물 갈기|가습기|화분|식물|물 주기/, 11],
+  [/냉장|설거지|식탁|주방|요리|밥|아일랜드|장보기|부엌|식사/, 5],
+  [/공과금|결제|보험|가계부|송금|용돈/, 4],
+  [/병원|예약|일정|접종/, 3],
+];
+function icon(q) {
+  const hit = ICONS.find(([re]) => re.test(q.title));
+  return hit
+    ? pix(hit[1], 34)
+    : pix(q.type === "baby" ? 6 : 2, 32);
 }
 function task(q) {
   const hit = done(q, me),
@@ -311,31 +314,23 @@ function task(q) {
     (hit ? "mint" : "") +
     '">' +
     btn(hit ? "✔" : "□", () => check(false), "check") +
-    (/세탁|빨래|건조기|이불/.test(q.title)
-      ? pix(9, 34)
-      : /우유|젖병/.test(q.title)
-        ? pix(8, 34)
-        : /물 갈기|가습기/.test(q.title)
-          ? pix(11, 34)
-          : /냉장/.test(q.title)
-            ? pix(5, 34)
-            : pix(q.type === "baby" ? 6 : 2, 32)) +
+    icon(q) +
     btn(
       esc(q.title) +
         " " +
         tag(q.who) +
         "<small>" +
-        (q.type === "task"
-          ? [slot(q), q.freq ? ruleLabel(q.rule) : "", levels[q.level]]
-              .filter(Boolean)
-              .map(esc)
-              .join(" · ") + " · "
-          : "") +
-        (hit
-          ? hit.skip
-            ? "면제"
-            : "완료"
-          : "+" + xp + " XP · " + coins + " 코인") +
+        // 목록에는 시각·반복 규칙만. 보상은 체크할 때 "+XP" 알림으로 보여줘요.
+        // 난이도는 어려움·특별일 때만 ★로 표시
+        [
+          q.type === "task" ? slot(q) : "",
+          q.type === "task" && q.freq ? ruleLabel(q.rule) : "",
+          q.level >= 2 ? "★ " + levels[q.level] : "",
+          hit ? (hit.skip ? "면제" : "✔ 완료") : "",
+        ]
+          .filter(Boolean)
+          .map(esc)
+          .join(" · ") +
         (q.who === 2 && done(q, 1 - me)
           ? " / " + names[1 - me] + " 완료"
           : "") +
@@ -371,7 +366,7 @@ export function tasks(type, draw) {
   return (
     '<div class="questList"><h2>' +
     (type === "baby" ? "단하 · 육아" : "집안일") +
-    ' 퀘스트</h2><div class="tabs">' +
+    ' 퀘스트</h2><div class="tabs seg" role="group" aria-label="담당 필터">' +
     ["전체", "내 담당", "함께"]
       .map((s, i) =>
         btn(

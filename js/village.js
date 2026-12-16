@@ -9,8 +9,7 @@ export function portrait(p, size) {
     'px" aria-hidden="true"></i>'
   );
 }
-const seasons = ["봄", "여름", "가을", "겨울"],
-  times = ["아침", "낮", "노을", "밤"];
+const seasons = ["봄", "여름", "가을", "겨울"];
 let choice = Number(localStorage.getItem("landChoice") ?? -1);
 function clock() {
   const date = new Date(now() + 32400000),
@@ -64,23 +63,11 @@ function weatherMenu() {
             ),
           )
           .join("") +
-        '</div><h3>시간</h3><div class="options">' +
-        times
-          .map((x, i) =>
-            btn(
-              x,
-              () => {
-                t = i;
-                show();
-              },
-              i === t ? "on" : "",
-            ),
-          )
-          .join("") +
+        // 시간대 색 막을 꺼서 시간 선택은 뺐어요 (계절만 고르기)
         "</div><p>" +
         btn("선택한 풍경 적용", () => apply(s * 4 + t), "primary") +
         "</p>" +
-        btn("한국 시간에 맞추기", () => apply(-1)),
+        btn("오늘 날짜에 맞추기", () => apply(-1)),
     );
   }
   function apply(v) {
@@ -108,7 +95,7 @@ function render() {
   if (garden) garden.className = "garden season" + s + " time" + t;
   if (b)
     b.textContent =
-      (choice < 0 ? "자동 " : "") + seasons[s] + " " + times[t] + " ▾";
+      (choice < 0 ? "자동 " : "") + seasons[s] + " ▾";
 }
 setInterval(render, 60000);
 export { sound, reward } from "./audio.js";

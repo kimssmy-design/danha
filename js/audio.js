@@ -2,7 +2,7 @@ import { modal, dialog, btn } from "./ui.js";
 const track = new Audio();
 track.loop = true;
 track.preload = "none";
-track.src = new URL("../audio/happy-town.mp3", import.meta.url).href;
+track.src = new URL("../audio/flowerbed_fields.ogg", import.meta.url).href;
 const initial = localStorage.danhaSound === "no" ? 0 : 1;
 const read = (key, volume) =>
   Math.max(

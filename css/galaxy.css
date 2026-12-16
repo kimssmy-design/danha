@@ -70,14 +70,14 @@ main {
   inset: 0;
   pointer-events: none;
 }
-.time0:after {
-  background: linear-gradient(#ffc08155, transparent);
-}
-.time2:after {
-  background: linear-gradient(#ee65448a, #ff96312e);
-}
+/* 시간대별 색 막은 사용하지 않아요. 다시 켜려면 아래 원래 값을 되살리세요.
+   아침 .time0:after  linear-gradient(#ffc08155, transparent)
+   노을 .time2:after  linear-gradient(#ee65448a, #ff96312e)
+   밤   .time3:after  linear-gradient(#151451af, #40247750) */
+.time0:after,
+.time2:after,
 .time3:after {
-  background: linear-gradient(#151451af, #40247750);
+  background: none;
 }
 .garden i {
   position: absolute;

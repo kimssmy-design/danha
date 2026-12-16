@@ -181,8 +181,9 @@ function request(q) {
 export function tools() {
   const list = rows("task").sort((a, b) => (a.order ?? 100) - (b.order ?? 100));
   return (
-    '<div class="tabs">' +
-    btn("분담 · " + list.length + "개", () =>
+    // 관리용 링크 (필터 버튼과 구분되게 글자 링크 모양)
+    '<div class="manage">' +
+    btn("집안일 관리 " + list.length + "개 ›", () =>
       modal(
         "집안일 관리",
         "<small>이름을 눌러 수정하거나 삭제할 수 있어요.</small>" +
@@ -200,7 +201,7 @@ export function tools() {
           btn("＋ 집안일 추가", () => editTask(), "primary"),
       ),
     ) +
-    btn("목표 " + target(me) + "건", settings) +
+    btn("주간 목표 " + target(me) + "건 ›", settings) +
     "</div>" +
     list
       .filter((x) => rule(x) === "요청 금")
