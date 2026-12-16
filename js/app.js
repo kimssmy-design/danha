@@ -1,3 +1,5 @@
+import { returned } from "./calendar-session.js";
+import { install, installed } from "./install.js";
 import { prepare, sync } from "./google.js";
 import { panel, budget } from "./rpg.js";
 import { testing, shared, mode, kst, now } from "./mode.js";
@@ -5,19 +7,20 @@ import { backup, restore, edit } from "./offline.js";
 import { catalog } from "./catalog.js";
 import { data, save } from "./store.js";
 import { form } from "./ui.js";
-import { sound, reward, scene, mount, portrait } from "./village.js";
+import { soundMenu } from "./audio.js";
+import { scene, mount, portrait } from "./village.js";
 import { demo, connect, local, me } from "./store.js";
 import { today, settle, names, shift } from "./game.js";
 import { $, btn, modal, esc } from "./ui.js";
 import { pix } from "./pixels.js";
-import { dashboard, tasks, quest } from "./quests.js";
+import { questJump, dashboard, tasks, quest } from "./quests.js";
 import { calendar, eventForm } from "./calendar.js";
 import { ledger, expense } from "./ledger.js";
 import { fridge, food, notes, diary } from "./life.js";
 const main = $("main"),
   foot = $("footer"),
   tabs = ["홈", "달력", "가계부", "냉장고", "단하"];
-let tab = 0,
+let tab = returned ? 1 : 0,
   date = today(),
   ready = false;
 const offline = document.querySelector("meta[name=offline]");
@@ -81,7 +84,11 @@ function testMenu() {
 function help() {
   modal(
     "사용법 · " + mode,
-    "<p>🏡 집을 눌러 상점과 꾸미기를 열어요. 전환은 퀘스트 담당만 바꿔요. 출석과 용돈은 등록한 사람 기준이에요.</p><p>✔ 네모를 눌러 완료하고 다시 눌러 취소해요. 제목을 누르면 수정할 수 있어요.</p><p>🏠 분담에서 전체 집안일을 관리해요. 함께는 두 사람이 각각 체크해요. 빨래는 세탁 → 건조 → 개기 순서로 열려요.</p><p>🎟 100 XP마다 면제권 한 장! 면제는 실적만 올라요. 캐릭터를 누르면 완료 기록과 용돈 신청, 벌칙 카드를 볼 수 있어요.</p><p>📅 월요일부터 집안일과 육아를 합쳐 개인 목표에 못 미치면 최대 50코인과 벌칙 카드 한 장이 적용돼요.</p><p>💵 지출 +2, 일기 +3. 삭제하면 회수돼요. 용돈은 상대가 승인하고 직접 송금해요.</p><p>📷 사진은 축소 저장돼요. 원본은 따로 보관하세요.</p>" +
+    '<div class="quick"><p>✅ 체크하면 완료 · 제목을 누르면 수정</p><p>🏡 집에서 상점과 꾸미기를 열어요.</p><p>🎁 출석은 등록한 사람 기준이에요.</p></div>' +
+      (installed() || testing
+        ? ""
+        : btn("홈 화면에 설치", install, "wide primary")) +
+      "<details><summary>게임 규칙</summary><p>100 XP마다 면제권 1장 · 월요일 목표 미달 시 최대 50골드와 벌칙 1장. 캐릭터를 누르면 용돈을 신청해요.</p><p>함께는 각자 체크하세요. 빨래는 세탁 → 건조 → 개기 순서예요. 가구는 보관함에서 골라 옮겨요.</p></details><details><summary>기록 · 저장 설정</summary><p>사진은 축소돼요. 원본은 따로 보관하세요.</p>" +
       (demo
         ? btn(names[1 - me] + (me ? "으로 전환" : "로 전환"), () => {
             $("dialog").close();
@@ -97,28 +104,24 @@ function help() {
             ),
           )
         : "") +
+      (!shared && !testing ? '<p><a href="?shared">가족 공유로 이동</a></p>' : "") +
       (testing ? btn("테스트 도구", testMenu) : "") +
       '<p><a href="' +
       (testing || shared ? "?local" : "?test") +
       '">' +
       (testing || shared ? "기기 저장 모드로" : "테스트 모드로") +
-      "</a></p>",
+      "</a></p></details>",
   );
 }
 function draw() {
   prepare(draw);
+  if (!testing && !ready) localStorage.danhaStart = shared ? "shared" : "local";
   ready = true;
   main.innerHTML =
     scene(tab, demo) +
     '<div class="tools">' +
     btn("? 사용법", help) +
-    btn(localStorage.danhaSound === "yes" ? "♪ 켬" : "♪ 끔", () => {
-      localStorage.danhaSound =
-        localStorage.danhaSound === "yes" ? "no" : "yes";
-      sound();
-      reward(false);
-      draw();
-    }) +
+    btn("♪ 소리", soundMenu) +
     (testing
       ? btn("테스트 " + today().slice(5), testMenu)
       : "<small>" + mode + "</small>") +
@@ -145,9 +148,11 @@ function draw() {
         notes() +
         "</div></div>",
     ][tab]();
+  main.dataset.page = tab;
   mount();
   foot.innerHTML =
     '<div class="actions">' +
+    (tab === 0 ? questJump(draw) : "") +
     btn(
       [
         "＋ 퀘스트 추가",
@@ -193,9 +198,10 @@ function fail(e) {
   main.innerHTML =
     "<h2>연결을 확인해 주세요</h2><p>" +
     esc(e.message) +
-    '</p>익명 인증과 Firestore 규칙을 확인하세요.<p><a href="./">다시 시작</a></p>';
+    '</p>익명 인증과 Firestore 규칙을 확인하세요.<p><a href="?shared">다시 시작</a></p>';
 }
 function start() {
+  if (shared) localStorage.danhaStart = "shared";
   main.innerHTML =
     '<div class="intro">' +
     scene(-1, demo) +
@@ -251,6 +257,9 @@ function start() {
         ? "처음 한 번 등록한 기기에서 두 사람의 기록을 공유해요."
         : "이 브라우저에 저장해요. 사용법에서 백업할 수 있어요.") +
     "</p>" +
+    (!installed() && !testing
+      ? btn("홈 화면에 설치", install, "wide primary")
+      : "") +
     (testing || shared
       ? '<a class="download" href="?local">이 기기에 저장</a>'
       : '<a class="download" href="?test">테스트 전용으로 열기</a>') +

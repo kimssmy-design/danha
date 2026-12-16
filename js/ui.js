@@ -40,9 +40,10 @@ export function modal(title, body) {
     esc(title) +
     "</h2>" +
     btn("닫기", () => dialog.close()) +
-    "</header>" +
-    body;
-  dialog.showModal();
+    '</header><div class="modalBody">' +
+    body +
+    "</div>";
+  if (!dialog.open) dialog.showModal();
   dialog.scrollTop = 0;
 }
 export function form(title, row, fields, submit, canDelete = true) {
@@ -133,3 +134,5 @@ export const line = (title, sub, fn, cls = "") =>
     fn,
     "line " + cls,
   );
+
+export const gem = '<i class="ruby" role="img" aria-label="보석"></i>';

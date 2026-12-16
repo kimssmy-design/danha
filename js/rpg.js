@@ -1,3 +1,5 @@
+import { gem } from "./ui.js";
+import { attendance, visited } from "./attendance.js";
 import {
   actor as p,
   me,
@@ -7,7 +9,7 @@ import {
   data,
   save,
 } from "./store.js";
-import { village, level, balance, house } from "./house.js";
+import { village, level, balance, expansion, house } from "./house.js";
 import { names, today, rows, stats, monday, done, shift } from "./game.js";
 import { now } from "./mode.js";
 import { btn, modal, dialog, money, form, esc } from "./ui.js";
@@ -18,13 +20,25 @@ export function panel() {
   return (
     '<section class="rpg">' +
     btn(
-      house() + "우리 마을 Lv." + level() + "　💎 " + balance(),
+      house() +
+        '<span class="nextRoom"><b>우리 마을 Lv.' +
+        level() +
+        "　" +
+        gem +
+        balance() +
+        "</b>" +
+        expansion() +
+        "<small>상점 · 집 꾸미기 ▸</small></span>",
       () => village(),
       "homelink",
     ) +
     '<div class="rline">' +
     btn(names[p] + " 성장", character) +
-    btn("출석·보상", attendance, "on") +
+    btn(
+      visited() ? "출석 완료" : "선물 받기",
+      attendance,
+      visited() ? "mint" : "on giftReady",
+    ) +
     btn(names[1 - p] + " 전환", switchActor) +
     "</div><small>기록 " +
     names[me] +
@@ -68,138 +82,35 @@ function character() {
       const n = values[i],
         k = thresholds.filter((t) => n >= t).length - 1;
       for (let j = 1; j <= k; j++) titles.push(s + " " + ranks[j]);
-      return (
-        "<p>" +
-        s +
-        "력 · " +
-        ranks[k] +
-        "　" +
-        n +
-        " / " +
-        (thresholds[k + 1] || "최고") +
-        '<progress style="accent-color:' +
-        ["#e47488", "#dda430", "#8864b9", "#e97636", "#498ddb", "#619148"][i] +
-        '" value="' +
-        n +
-        '" max="' +
-        (thresholds[k + 1] || n) +
-        '"></progress></p>'
-      );
+      return `<div class="skill"><div><b>${s}력</b><span>${ranks[k]}</span></div>
+        <progress aria-label="${s}력" style="--fill:${["#d85d70", "#d99b26", "#8864b9", "#e97636", "#498ddb", "#619148"][i]}" value="${n}" max="${thresholds[k + 1] || n}"></progress>
+        <small>${n} / ${thresholds[k + 1] || "최고"}</small></div>`;
     })
     .join("");
+  const current = state()["title" + p] || "새싹";
+  const choose = () =>
+    modal(
+      "칭호 선택",
+      btn("◀ 성장 화면", character, "wide") +
+        titles
+          .map((t) =>
+            btn(
+              t,
+              async () => {
+                await mutate((v) => (v["title" + p] = t));
+                character();
+              },
+              (current === t ? "on " : "") + "wide",
+            ),
+          )
+          .join(""),
+    );
   modal(
     names[p] + " · Lv." + (1 + Math.floor(a.xp / 100)),
-    '<i class="sprite avatar s'+p+'"></i>' +
-      " " +
-      a.xp +
-      " XP · " +
-      a.coins +
-      " 골드" +
-      html +
-      "<h3>획득한 칭호 · 눌러서 장착</h3>" +
-      titles
-        .map((t) =>
-          btn(
-            t,
-            async () => {
-              await mutate((v) => (v["title" + p] = t));
-              character();
-            },
-            state()["title" + p] === t ? "on" : "",
-          ),
-        )
-        .join(""),
-  );
-}
-function attendance() {
-  const day = today(),
-    last = state()["visit" + me],
-    hit = day === last?.day,
-    n = hit ? last.n : last?.day === shift(day, -1) ? (last.n % 7) + 1 : 1,
-    prize = [1, 2, 3, 4, 5, 7, 15][n - 1];
-  const bonus = [0, 1]
-    .map((f) => {
-      const tasks = worklist().filter(
-          (q) => q.freq === f && [p, 2].includes(q.who),
-        ),
-        id = "bonus_" + p + "_" + f + "_" + (f ? monday(day) : day),
-        paid = rows("bonus").some((x) => x.id === id);
-      const [xp, coins, gems] = f ? [100, 30, 10] : [30, 10, 3],
-        label =
-          (f ? "주간" : "오늘") +
-          " 전체 · " +
-          xp +
-          " XP · " +
-          coins +
-          " 골드 · 💎" +
-          gems;
-      return paid
-        ? "<p>" + label + " ✓</p>"
-        : tasks.length && tasks.every((q) => done(q, p) && !done(q, p).skip)
-          ? btn(
-              label + " 받기",
-              async () => {
-                await save(
-                  {
-                    id,
-                    type: "bonus",
-                    owner: p,
-                    xp,
-                    coins,
-                    gems,
-                    date: day,
-                    time: now(),
-                  },
-                  false,
-                  true,
-                );
-                dialog.close();
-              },
-              "wide on",
-            )
-          : "<p>" + label + "</p>";
-    })
-    .join("");
-  modal(
-    "오늘의 보상 · 💎 " + balance(),
-    '<div class="treasure '+(hit?'opened':'')+'"></div><h3>' +
-      names[me] +
-      " · 연속 출석 " +
-      n +
-      '일차</h3><div class="shelf">' +
-      [1, 2, 3, 4, 5, 7, 15]
-        .map(
-          (x, i) =>
-            "<div>" +
-            (i < n - 1 + Number(hit) ? "🐾" : i + 1 + "일") +
-            "<br>+" +
-            x +
-            "</div>",
-        )
-        .join("") +
-      "</div>" +
-      (hit
-        ? "<p>오늘 보석 " + prize + "개를 받았어요.</p>"
-        : btn(
-            "출석 보상 받기 · 💎 " + prize,
-            async () => {
-              await mutate((v) => {
-                if (v["visit" + me]?.day === day)
-                  throw Error("이미 출석했어요");
-                v["visit" + me] = { day, n };
-                if (n === 7) v.stamp = true;
-                v.credit = (v.credit || 0) + prize;
-              });
-              attendance();
-            },
-            "primary wide goldplate",
-          )) +
-      "<h3>" +
-      names[p] +
-      " · 집안일 완료 보너스</h3>" +
-      bonus +
-      "<p>면제 없이 현재 열린 담당 집안일을 모두 완료하면 받을 수 있어요. 개인 5레벨마다 공동 보석 20개가 쌓여요. 7일 출석 시 발자국 장식을 드려요. 개인 5·10·25·50레벨마다 보관함에 액자·드레스·별빛·왕실 장식이 각각 최대 5단계까지 열려요.</p>" +
-      btn("월 예산 · 절약 보상", budget),
+    `<section class="growthSheet"><div class="heroStats"><i class="sprite s${p}"></i>
+    <div><strong>총 ${a.xp} XP</strong><progress aria-label="레벨 진행" value="${a.xp % 100}" max="100"></progress>
+    <small>다음 레벨까지 ${100 - (a.xp % 100)} XP</small><div>${a.coins} 골드 · 면제권 ${a.tickets}장</div></div></div>
+    <div class="skills">${html}</div>${btn("칭호 · " + esc(current) + "  ▸", choose, "wide")}</section>`,
   );
 }
 const cats = ["전체", ...CATEGORIES];
@@ -262,7 +173,7 @@ export function budget() {
       body +
       (claim && gift && list.length
         ? btn(
-            "절약 보상 💎 " + gift + " 받기",
+            "절약 보상 " + gem + " " + gift + " 받기",
             async () => {
               await mutate((v) => {
                 v.paid ??= {};
@@ -324,7 +235,7 @@ export function budget() {
         return !k
           ? ""
           : state().paid?.[m]
-            ? "<p>" + m + " 지급 완료 💎 " + state().paid[m] + "</p>"
+            ? "<p>" + m + " 지급 완료 " + gem + " " + state().paid[m] + "</p>"
             : report(m, plans[k], true);
       })
       .join("");

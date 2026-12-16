@@ -111,25 +111,4 @@ function render() {
       (choice < 0 ? "자동 " : "") + seasons[s] + " " + times[t] + " ▾";
 }
 setInterval(render, 60000);
-let audio;
-export function sound() {
-  if (localStorage.danhaSound !== "yes" || !window.AudioContext) return;
-  audio ??= new AudioContext();
-  audio.resume().catch(() => {});
-}
-export function reward(level) {
-  if (!audio || localStorage.danhaSound !== "yes") return;
-  (level ? [523, 659, 784, 1047] : [659, 880]).forEach((n, i) => {
-    const a = audio.createOscillator(),
-      g = audio.createGain(),
-      t = audio.currentTime + i * 0.09;
-    a.type = "square";
-    a.frequency.value = n;
-    g.gain.setValueAtTime(0.035, t);
-    g.gain.exponentialRampToValueAtTime(0.001, t + 0.14);
-    a.connect(g);
-    g.connect(audio.destination);
-    a.start(t);
-    a.stop(t + 0.16);
-  });
-}
+export { sound, reward } from "./audio.js";

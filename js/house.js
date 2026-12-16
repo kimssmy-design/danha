@@ -1,3 +1,4 @@
+import { gem } from "./ui.js";
 import { villageData as state, mutate } from "./store.js";
 import { btn, modal, dialog } from "./ui.js";
 import { stats, rows } from "./game.js";
@@ -26,6 +27,13 @@ export const balance = () =>
     0,
   ) -
   (state().spent || 0);
+export function expansion() {
+  const i = stage(),
+    start = (steps[i] - 1) * 100,
+    end = (steps[i + 1] - 1) * 100;
+  if (i === steps.length - 1) return "<small>모든 공간 개방 완료</small>";
+  return `<small>${rooms[i + 1]}까지 ${end - xp()} XP</small><span class="buildTrack"><i style="width:${(100 * (xp() - start)) / (end - start)}%"></i></span>`;
+}
 export function house(i = stage()) {
   return (
     '<div class="estate" style="background-position:' +
@@ -108,7 +116,10 @@ export function village(i = stage()) {
         ? "다음 증축까지 " + ((steps[stage() + 1] - 1) * 100 - xp()) + " XP"
         : "마을 완성") +
       '</p><progress max="100" value="' +
-      (level() === 100 ? 100 : xp() % 100) +
+      (stage() === 9
+        ? 100
+        : (100 * (xp() - (steps[stage()] - 1) * 100)) /
+          ((steps[stage() + 1] - steps[stage()]) * 100)) +
       '"></progress><div class="rline">' +
       btn("마을 상점", () => shop()) +
       btn("집 꾸미기", () => decorate(), "primary") +
@@ -132,8 +143,8 @@ function shop(r = 0) {
     price = prices[count],
     locked = level() < unlock[r];
   modal(
-    "마을 상점 · 💎 " + balance(),
-    '<div class="rline">' +
+    "마을 상점",
+    '<div class="market"><div class="rline">' +
       btn("◀", () => shop((r + 7) % 8)) +
       '<b class="woodsign">' +
       shops[r] +
@@ -141,19 +152,25 @@ function shop(r = 0) {
       (r + 1) +
       "/8</b>" +
       btn("▶", () => shop((r + 1) % 8)) +
-      '</div><div class="showcase">' +
+      '</div><div class="showcase"><span class="wallet">' +
+      gem +
+      " " +
+      balance() +
+      "</span>" +
       icon(Math.min(id, r * 5 + 4)) +
       "<b>" +
       goods[r] +
       " · " +
       Math.min(5, count + 1) +
-      '단계</b></div><div class="shelf">' +
+      '단계</b></div><div class="shelf tiers">' +
       prices
         .map(
           (p, j) =>
-            "<div>" +
+            '<div class="' +
+            (j === count ? "chosen" : "") +
+            '">' +
             icon(r * 5 + j) +
-            (j < count ? "보유" : p + "💎") +
+            (j < count ? "✓" : "" + gem + "" + p) +
             "</div>",
         )
         .join("") +
@@ -163,7 +180,7 @@ function shop(r = 0) {
         : count === 5
           ? "<p>모든 단계 수집 완료</p>"
           : btn(
-              (count ? "강화" : "구매") + " · 💎 " + price,
+              (count ? "강화" : "구매") + " · " + gem + " " + price,
               async () => {
                 if (balance() < price) throw Error("보석이 부족해요");
                 await mutate((v) => {
@@ -179,7 +196,8 @@ function shop(r = 0) {
               },
               "primary wide",
             )) +
-      btn("보관함 · 집 꾸미기", () => decorate(), "wide"),
+      btn("보관함 · 집 꾸미기", () => decorate(), "wide") +
+      "</div>",
   );
 }
 function decorate(room = 0, id = null) {
@@ -199,7 +217,7 @@ function decorate(room = 0, id = null) {
       " / " +
       (stage() + 1) +
       btn("▶", () => decorate((room + 1) % (stage() + 1))) +
-      `</div><div class="room ${room?'otherRoom':''}" style="background-position:${((room-1)%3)*50}% ${Math.floor((room-1)/3)*50}%"><div class="residents" aria-label="선영, 현우, 단하, 샤샤, 샤워">${[0,1,2,3,4].map(j=>'<i class="sprite s'+j+'"></i>').join('')}</div>` +
+      `</div><div class="room ${room ? "otherRoom" : ""}" style="background-position:${((room - 1) % 3) * 50}% ${Math.floor((room - 1) / 3) * 50}%"><div class="residents" aria-label="선영, 현우, 단하, 샤샤, 샤워">${[0, 1, 2, 3, 4].map((j) => '<i class="sprite s' + j + '"></i>').join("")}</div>` +
       items
         .map(
           (k) =>
@@ -251,11 +269,15 @@ function decorate(room = 0, id = null) {
     decorate(room);
   }
   const el = dialog.querySelector(".room");
-  const toggle=document.createElement("button");
-  toggle.textContent="가족 숨기기";
-  toggle.onclick=()=>{toggle.textContent=el.classList.toggle("quiet")?"가족 보기":"가족 숨기기"};
+  const toggle = document.createElement("button");
+  toggle.textContent = "가족 숨기기";
+  toggle.onclick = () => {
+    toggle.textContent = el.classList.toggle("quiet")
+      ? "가족 보기"
+      : "가족 숨기기";
+  };
   el.after(toggle);
-  if(id!==null)toggle.click();
+  if (id !== null) toggle.click();
   function move(e) {
     const b = el.getBoundingClientRect(),
       x = Math.min(89, Math.max(11, ((e.clientX - b.left) * 100) / b.width)),

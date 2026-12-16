@@ -7,7 +7,8 @@ export const testing =
     location.pathname.endsWith("/preview.html"));
 export const shared =
   !testing &&
-  params.has("shared") &&
+  (params.has("shared") ||
+    (params.has("launch") && localStorage.danhaStart === "shared")) &&
   !document.querySelector("meta[name=offline]");
 export const mode = testing ? "테스트" : shared ? "가족 공유" : "이 기기";
 export const key = "danha-home-v4-" + (testing ? "test" : "local");

@@ -144,6 +144,27 @@ function rewards(p) {
         : ""),
   );
 }
+export function questJump(draw) {
+  const list = worklist().filter((q) => !q.freq && [me, 2].includes(q.who));
+  const finished = list.filter((q) => done(q, me)).length;
+  return btn(
+    list.length
+      ? "데일리 " + finished + "/" + list.length + " ↓"
+      : "퀘스트 보기 ↓",
+    () => {
+      if (filter) {
+        filter = 0;
+        draw();
+      }
+      document.querySelector(".questList")?.scrollIntoView({
+        behavior: matchMedia("(prefers-reduced-motion: reduce)").matches
+          ? "instant"
+          : "smooth",
+      });
+    },
+    list.length && finished === list.length ? "mint" : "on",
+  );
+}
 export function dashboard() {
   const a = stats(me),
     tasks = worklist().filter((q) => [me, 2].includes(q.who));
@@ -265,13 +286,22 @@ function task(q) {
         true,
       );
       reward(!skip && (before % 100) + xp >= 100);
+      document.querySelector(".reward")?.remove();
       const fx = document.createElement("div");
+      fx.setAttribute("role", "status");
       fx.className = "reward";
       fx.textContent = skip
         ? "면제 완료"
         : (before % 100) + xp >= 100
           ? "★ 레벨 업! 면제권 +1 ★"
           : "+" + xp + " XP  ·  +" + coins + " 코인";
+      if (!skip) {
+        const gems = monthly ? 5 : q.freq || duo ? 2 : 0;
+        if ((before % 100) + xp >= 100)
+          fx.innerHTML += "<br>+" + xp + " XP · +" + coins + " 코인";
+        if (gems)
+          fx.innerHTML += ' · <i class="ruby" aria-label="보석"></i> +' + gems;
+      }
       document.body.append(fx);
       setTimeout(() => fx.remove(), 1600);
     }
@@ -320,8 +350,26 @@ function task(q) {
   );
 }
 export function tasks(type, draw) {
+  if (type === "baby" && !rows("baby").length) {
+    const suggestions = [
+      ["잠자리 책 읽기", 0],
+      ["양치 도와주기", 0],
+      ["주말 산책", 1],
+    ];
+    return (
+      '<div class="questList"><h2>단하 · 육아 퀘스트</h2><section class="starter"><i class="sprite s2"></i><div><b>단하와 첫 퀘스트</b><small>하나 골라 담당과 반복을 정해 보세요.</small></div></section><div class="starterTasks">' +
+      suggestions
+        .map(([title, freq]) =>
+          btn(title, () =>
+            quest("baby", { type: "baby", title, who: me, freq }),
+          ),
+        )
+        .join("") +
+      "</div></div>"
+    );
+  }
   return (
-    "<div><h2>" +
+    '<div class="questList"><h2>' +
     (type === "baby" ? "단하 · 육아" : "집안일") +
     ' 퀘스트</h2><div class="tabs">' +
     ["전체", "내 담당", "함께"]

@@ -1,3 +1,71 @@
+import {
+  supported,
+  configured,
+  returned,
+  begin,
+  resume,
+  forget,
+  remember,
+  restore,
+} from "./calendar-session.js";
+let automatic = false,
+  renewing = null,
+  renewAt,
+  started = false;
+function holidaySource() {
+  return {
+    slot: 3,
+    id: lists.find((c) => c.id.includes("south_korea#holiday@"))?.id || holiday,
+    write: false,
+  };
+}
+async function refreshSaved() {
+  if (renewing) return renewing;
+  const owner = me,
+    attempt = serial;
+  renewing = (async () => {
+    try {
+      const r = await resume();
+      if (!r || owner !== me || attempt !== serial) return;
+      automatic = true;
+      token = r.access_token;
+      expires = Date.now() + r.expires_in * 1000 - 60000;
+      clearTimeout(renewAt);
+      renewAt = setTimeout(
+        () => {
+          if (!document.hidden) refreshSaved();
+        },
+        Math.max(1000, expires - Date.now()),
+      );
+      if (!lists.length) {
+        const snapshot = await pages("users/me/calendarList", {
+          fields: "nextPageToken,items(id,summary,summaryOverride,accessRole)",
+        });
+        if (!automatic || owner !== me) return;
+        lists = snapshot;
+        const selected = await restore(lists, me);
+        if (!automatic || owner !== me) return;
+        if (selected.length) active = [...selected, holidaySource()];
+        else if (!dialog.open) settings();
+      }
+      status = "자동 연결됨";
+      if (active.length) await sync(month || today().slice(0, 7));
+      else redraw();
+    } catch (e) {
+      if (owner !== me || attempt !== serial) return;
+      reset();
+      status =
+        "자동 연결 실패 · " +
+        (e.message === "Failed to fetch"
+          ? "서버 배포를 확인하세요"
+          : e.message);
+      redraw();
+    } finally {
+      renewing = null;
+    }
+  })();
+  return renewing;
+}
 import { me, save, data } from "./store.js";
 import { btn, modal, dialog, form, esc } from "./ui.js";
 import { today, shift } from "./game.js";
@@ -21,6 +89,8 @@ let identity,
   month,
   redraw;
 export function reset() {
+  clearTimeout(renewAt);
+  automatic = false;
   serial++;
   token = "";
   records = [];
@@ -35,7 +105,11 @@ export function prepare(draw) {
     reset();
     if (dialog.open) dialog.close();
   }
-  if (token && Date.now() >= expires) {
+  if (supported && configured && !started) {
+    started = true;
+    queueMicrotask(refreshSaved);
+  }
+  if (token && Date.now() >= expires && !automatic) {
     reset();
     status = "인증 만료 · 다시 연결해 주세요";
   }
@@ -56,9 +130,9 @@ async function request(path, method = "GET", body, etag) {
     },
     body: body ? JSON.stringify(body) : undefined,
   });
-  if (token !== current || identity !== me)
+  if (!token || (token !== current && !automatic) || identity !== me)
     throw Error("사용자가 변경됐습니다");
-  if (r.status === 401) {
+  if (r.status === 401 && token === current) {
     reset();
     redraw();
     throw Error("인증이 만료되었습니다. 다시 연결해 주세요");
@@ -100,6 +174,7 @@ export function writable() {
 }
 export async function sync(m = month) {
   month = m;
+  if (automatic && Date.now() >= expires) return renewing || refreshSaved();
   if (!token || !active.length) return;
   const id = ++serial;
   status = "동기화 중…";
@@ -173,7 +248,9 @@ function settings() {
     {},
     slots.map((i) => {
       const match = choices.filter((c) =>
-        [c.summary, c.summaryOverride].includes(source[i]),
+        [c.summary, c.summaryOverride].some(
+          (name) => name === source[i] || (i === 1 && name === "우리가족 일정"),
+        ),
       );
       return [
         "c" + i,
@@ -208,6 +285,7 @@ function settings() {
           write: ["owner", "writer"].includes(c.accessRole),
         });
       }
+      if (!next.length) throw Error("표시할 캘린더를 하나 이상 선택하세요");
       next.push({
         slot: 3,
         id:
@@ -215,6 +293,7 @@ function settings() {
           holiday,
         write: false,
       });
+      if (automatic) await remember(next);
       active = next;
       records = [];
       await sync();
@@ -272,13 +351,18 @@ function connect() {
 }
 export function toolbar(m) {
   month = m;
-  if (testing) return "<small>테스트 모드 · Google 연결 꺼짐</small>";
+  if (testing)
+    return "<small>체험판은 연습 일정만 저장해요. Google 연결은 배포한 앱에서 이용하세요.</small>";
   return (
     '<section class="googlebar">' +
     (token
       ? btn("달력 선택", settings) +
         btn("새로고침", () => sync()) +
-        btn("연결 종료", () => {
+        btn(automatic ? "자동 연결 해제" : "연결 종료", async () => {
+          if (automatic) {
+            if (!confirm("이 기기의 자동 연결을 해제할까요?")) return;
+            await forget();
+          }
           reset();
           redraw();
         })
@@ -288,8 +372,19 @@ export function toolbar(m) {
             modal(
               "Google 연결",
               "<p>본인 계정을 선택하세요. Google 권한은 계정의 여러 달력에 적용됩니다. 앱에서는 선택한 달력과 한국 공휴일만 읽습니다. 일정은 Google에 직접 저장합니다.</p>" +
+                (supported && configured
+                  ? btn(
+                      "자동 연결 시작",
+                      async () => {
+                        await begin(client_id, scope);
+                      },
+                      "primary wide",
+                    ) + "<p>이 기기에서 다음부터 자동으로 연결해요.</p>"
+                  : supported
+                    ? "<p>자동 연결은 calendar-gas.js에 GAS 웹 앱 주소를 넣으면 사용할 수 있어요.</p>"
+                    : "") +
                 btn(
-                  "계정 선택",
+                  supported ? "이번만 연결" : "계정 선택",
                   () => {
                     dialog.close();
                     connect();
@@ -299,6 +394,9 @@ export function toolbar(m) {
             ),
           "primary",
         )) +
+    (supported && configured && !token && status.startsWith("자동 연결 실패")
+      ? btn("다시 시도", refreshSaved)
+      : "") +
     "<small>" +
     esc(status) +
     "</small></section>"
@@ -387,7 +485,7 @@ export function googleForm(c, d, x) {
     false,
   );
   if (raw)
-    dialog.insertAdjacentHTML(
+    dialog.querySelector(".modalBody").insertAdjacentHTML(
       "beforeend",
       btn(
         "Google에서 이 일정 삭제",
@@ -471,6 +569,11 @@ async function credit(c, event) {
     true,
   );
 }
+window.addEventListener("online", () => {
+  if (!token && supported && configured && started && !dialog.open)
+    refreshSaved();
+});
 document.addEventListener("visibilitychange", () => {
-  if (!document.hidden && token && month && !dialog.open) sync();
+  if (!document.hidden && automatic && Date.now() >= expires) refreshSaved();
+  else if (!document.hidden && token && month && !dialog.open) sync();
 });

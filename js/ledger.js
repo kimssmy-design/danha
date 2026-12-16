@@ -84,7 +84,7 @@ export function ledger(draw) {
     month +
     "</h2>" +
     btn("▶", () => change(1)) +
-    "</header><section>기간 합계<h1>" +
+    "</header><section class=ledgerTotal>기간 합계<h1>" +
     money(sum(list)) +
     "</h1>" +
     btn(from + " ~ " + to, () =>
@@ -111,7 +111,11 @@ export function ledger(draw) {
     " 외식·간식 " +
     money(dining) +
     (dining > 200000 ? " · " + money(dining - 200000) + " 초과" : " / 20만원") +
-    '</p></section><div class="tabs">' +
+    '</p><div class="foodGauge" aria-hidden="true"><i style="width:' +
+    Math.min(100, dining / 2000) +
+    "%;background:" +
+    (dining > 200000 ? "#c74530" : "#729447") +
+    '"></i></div></section><div class="tabs">' +
     ["지출 내역", "분류별 합계"]
       .map((s, i) =>
         btn(

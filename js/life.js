@@ -57,7 +57,16 @@ export function fridge(draw) {
               n <= 2 ? "danger" : "",
             );
       })
-      .join("") || empty("아래 추가 버튼으로 등록해 보세요"))
+      .join("") ||
+      '<div class="pantry"><img src="art/basket.png" alt=""><strong>' +
+        (shopping ? "장보기 목록이 비었어요" : "냉장고가 비었어요") +
+        "</strong>" +
+        btn(
+          shopping ? "＋ 살 것 적기" : "＋ 첫 식재료 등록",
+          () => food(),
+          "on",
+        ) +
+        "</div>")
   );
 }
 async function photo(file) {

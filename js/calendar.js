@@ -152,9 +152,10 @@ export function calendar(draw) {
     for (const x of on(d)) soon.push(entry(x, d));
   }
   return (
+    '<div class="calendarTools">' +
     toolbar(m) +
     btn("기념일 설정", () => importDates(draw)) +
-    "<header>" +
+    "</div><header>" +
     btn("◀", () => move(-1)) +
     "<h2>" +
     m +
@@ -164,7 +165,11 @@ export function calendar(draw) {
     '</header><section class="grid">' +
     [..."일월화수목금토"].map((d) => "<span>" + d + "</span>").join("") +
     grid +
-    '</section>● <span class="p0">선영</span> · <span class="p1">현우</span> · <span class="p2">가족</span> · 🟢 학교 · 🔴 공휴일 · 🟠 기념일<h3>' +
+    '</section><div class="calKey">' +
+    ["선영", "현우", "가족", "학교", "공휴일", "기념일"]
+      .map((t, i) => '<span><b class="dot p' + i + '"></b>' + t + "</span>")
+      .join("") +
+    "</div><h3>" +
     date +
     "</h3>" +
     (on(date)
