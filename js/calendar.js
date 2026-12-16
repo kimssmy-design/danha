@@ -66,7 +66,7 @@ export function eventForm(x) {
     writable()
       .map((c) =>
         btn(
-          "Google · " + ["선영개인", "우리가족", "학교일정"][c.slot],
+          "구글 · " + c.name,
           () => googleForm(c, date),
           "wide",
         ),
@@ -166,8 +166,15 @@ export function calendar(draw) {
     [..."일월화수목금토"].map((d) => "<span>" + d + "</span>").join("") +
     grid +
     '</section><div class="calKey">' +
-    ["선영", "현우", "가족", "학교", "공휴일", "기념일"]
-      .map((t, i) => '<span><b class="dot p' + i + '"></b>' + t + "</span>")
+    // [점 색깔 번호, 이름] · 3번(학교)은 이제 쓰지 않아요
+    [
+      [0, "선영"],
+      [1, "현우"],
+      [2, "가족·집안일"],
+      [4, "공휴일"],
+      [5, "기념일"],
+    ]
+      .map(([i, t]) => '<span><b class="dot p' + i + '"></b>' + t + "</span>")
       .join("") +
     "</div><h3>" +
     date +

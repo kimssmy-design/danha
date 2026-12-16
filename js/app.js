@@ -1,4 +1,3 @@
-import { returned } from "./calendar-session.js";
 import { install, installed } from "./install.js";
 import { prepare, sync } from "./google.js";
 import { panel, budget } from "./rpg.js";
@@ -20,7 +19,7 @@ import { fridge, food, notes, diary } from "./life.js";
 const main = $("main"),
   foot = $("footer"),
   tabs = ["홈", "달력", "가계부", "냉장고", "단하"];
-let tab = returned ? 1 : 0,
+let tab = 0,
   date = today(),
   ready = false;
 const offline = document.querySelector("meta[name=offline]");

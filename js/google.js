@@ -1,432 +1,121 @@
-import {
-  supported,
-  configured,
-  returned,
-  begin,
-  resume,
-  forget,
-  remember,
-  restore,
-  drop,
-} from "./calendar-session.js";
-// expired: 서버에 저장된 자동 연결 열쇠가 만료돼서 "다시 승인"이 필요한 상태
-// showing: 지금 화면이 달력 탭인지 (달력 탭일 때만 구글에서 일정을 다시 불러옴)
-let expired = false,
-  showing = false;
-let automatic = false,
-  renewing = null,
-  renewAt,
-  started = false;
-function holidaySource() {
-  return {
-    slot: 3,
-    id: lists.find((c) => c.id.includes("south_korea#holiday@"))?.id || holiday,
-    write: false,
-  };
-}
-async function refreshSaved() {
-  if (renewing) return renewing;
-  const owner = me,
-    attempt = serial;
-  renewing = (async () => {
-    try {
-      const r = await resume();
-      if (!r || owner !== me || attempt !== serial) return;
-      automatic = true;
-      expired = false;
-      token = r.access_token;
-      expires = Date.now() + r.expires_in * 1000 - 60000;
-      clearTimeout(renewAt);
-      renewAt = setTimeout(
-        () => {
-          if (!document.hidden) refreshSaved();
-        },
-        Math.max(1000, expires - Date.now()),
-      );
-      if (!lists.length) {
-        const snapshot = await pages("users/me/calendarList", {
-          fields: "nextPageToken,items(id,summary,summaryOverride,accessRole)",
-        });
-        if (!automatic || owner !== me) return;
-        lists = snapshot;
-        const selected = await restore(lists, me);
-        if (!automatic || owner !== me) return;
-        if (selected.length) active = [...selected, holidaySource()];
-        else if (!dialog.open) settings();
-      }
-      status = "자동 연결됨";
-      // 다른 탭에 있으면 토큰만 받아 두고, 달력 탭을 열 때 불러와요
-      if (!showing) return;
-      if (active.length) await sync(month || today().slice(0, 7));
-      else redraw();
-    } catch (e) {
-      if (owner !== me || attempt !== serial) return;
-      reset();
-      expired = e.code === "reconnect";
-      status =
-        "자동 연결 실패 · " +
-        (e.message === "Failed to fetch"
-          ? "서버 배포를 확인하세요"
-          : e.message);
-      redraw();
-    } finally {
-      renewing = null;
-    }
-  })();
-  return renewing;
-}
+// 구글 집안일 달력 연동
+// 앱 → GAS 서버(선영 계정) → 구글 캘린더 순서로 일정을 주고받아요.
+// 일정은 앱에 따로 저장하지 않고, 열 때마다 구글 원본을 불러와요.
+import { call, configured } from "./calendar-session.js";
 import { me, save, data } from "./store.js";
 import { btn, modal, dialog, form, esc } from "./ui.js";
 import { today, shift } from "./game.js";
 import { testing, now } from "./mode.js";
-const client_id =
-  "339411103005-ovb6p49ggir9ru3ls8upf8eb5n7k6ttu.apps.googleusercontent.com";
-const scope = ["calendar.calendarlist.readonly", "calendar.events"]
-  .map((x) => "https://www.googleapis.com/auth/" + x)
-  .join(" ");
-const api = "https://www.googleapis.com/calendar/v3/";
-const holiday = "ko.south_korea#holiday@group.v.calendar.google.com";
-const source = ["선영개인", "우리가족", "학교일정", "대한민국 공휴일"];
-let identity,
-  token = "",
-  expires,
-  lists = [],
-  active = [],
-  records = [],
-  status = "",
-  serial = 0,
-  month,
-  redraw;
-export function reset() {
-  clearTimeout(renewAt);
-  automatic = false;
-  expired = false;
-  serial++;
-  token = "";
-  records = [];
-  lists = [];
-  active = [];
-  status = "";
-  identity = me;
-}
+
+// 앱이 다루는 달력 두 개 (실제 달력 ID는 GAS 서버만 알아요)
+// who: 달력 점 색깔 번호 (2 = 가족색, 4 = 공휴일색)
+const HOME = { key: "home", name: "집안일 달력", who: 2, write: true };
+const HOLIDAY = { key: "holiday", name: "대한민국 공휴일", who: 4, write: false };
+
+let records = [], // 불러온 구글 일정
+  status = "", // 달력 위에 보여줄 상태 문구
+  serial = 0, // 가장 최근 요청 번호 (늦게 도착한 옛 응답은 버림)
+  month, // 지금 보고 있는 달 (YYYY-MM)
+  redraw = () => {},
+  showing = false, // 지금 화면이 달력 탭인지
+  loaded = false; // 한 번이라도 불러오기에 성공했는지
+
+// 화면을 새로 그릴 때마다 호출돼요. 달력 탭이면 toolbar()가 showing을 다시 켜요.
 export function prepare(draw) {
   redraw = draw;
-  // 화면을 새로 그릴 때마다 일단 false, 달력 탭이면 toolbar()가 true로 바꿔요
   showing = false;
-  if (identity !== me) {
-    reset();
-    if (dialog.open) dialog.close();
-  }
-  if (supported && configured && !started) {
-    started = true;
-    queueMicrotask(refreshSaved);
-  }
-  if (token && Date.now() >= expires && !automatic) {
-    reset();
-    status = "인증 만료 · 다시 연결해 주세요";
-  }
 }
-function check() {
-  if (!token || identity !== me || Date.now() >= expires)
-    throw Error("Google을 다시 연결해 주세요");
-}
-async function request(path, method = "GET", body, etag) {
-  check();
-  const current = token;
-  const r = await fetch(api + path, {
-    method,
-    headers: {
-      Authorization: "Bearer " + token,
-      ...(body ? { "Content-Type": "application/json" } : {}),
-      ...(etag ? { "If-Match": etag } : {}),
-    },
-    body: body ? JSON.stringify(body) : undefined,
-  });
-  if (!token || (token !== current && !automatic) || identity !== me)
-    throw Error("사용자가 변경됐습니다");
-  if (r.status === 401 && token === current) {
-    if (automatic) drop();
-    reset();
-    redraw();
-    throw Error("인증이 만료되었습니다. 다시 연결해 주세요");
-  }
-  if (!r.ok)
-    throw Error(
-      r.status === 412
-        ? "다른 곳에서 변경된 일정입니다. 새로고침해 주세요"
-        : "Google " + r.status + " · 캘린더 권한과 API 설정을 확인해 주세요",
-    );
-  return r.status === 204 ? {} : r.json();
-}
-async function pages(path, params = {}) {
-  const out = [];
-  let next;
-  do {
-    const result = await request(
-      path +
-        "?" +
-        new URLSearchParams({
-          ...params,
-          ...(next ? { pageToken: next } : {}),
-        }),
-    );
-    out.push(...(result.items || []));
-    next = result.nextPageToken;
-  } while (next);
-  return out;
-}
-const path = (c) => "calendars/" + encodeURIComponent(c.id) + "/events";
-const kst = (x) =>
-  new Date(Date.parse(x) + 32400000).toISOString().slice(0, 16);
-const midnight = (d) => d + "T00:00:00+09:00";
 export function visible() {
   return records;
 }
+// 일정을 추가할 수 있는 구글 달력 목록
 export function writable() {
-  return active.filter((c) => c.write);
+  return configured && loaded ? [HOME] : [];
 }
+
+// 구글 시간(UTC 등) → 한국 시간 "YYYY-MM-DDTHH:MM"
+const kst = (x) =>
+  new Date(Date.parse(x) + 32400000).toISOString().slice(0, 16);
+const midnight = (d) => d + "T00:00:00+09:00";
+
+// 구글 일정 하나 → 달력 화면용 모양
+function shape(c, raw) {
+  if (!raw.start) return null;
+  const start = raw.start.date || kst(raw.start.dateTime),
+    end = raw.end?.date || kst(raw.end.dateTime);
+  return {
+    c,
+    raw,
+    title: raw.summary || "제목 없음",
+    date: start.slice(0, 10),
+    clock: start.slice(11),
+    // 끝나는 날(그날은 포함 안 됨). 밤 12시를 넘기는 일정은 다음 날까지 표시
+    until:
+      end.length === 10 || end.endsWith("T00:00")
+        ? end.slice(0, 10)
+        : shift(end.slice(0, 10), 1),
+    who: c.who,
+  };
+}
+
 export async function sync(m = month) {
-  month = m;
-  if (automatic && Date.now() >= expires) return renewing || refreshSaved();
-  if (!token || !active.length) return;
+  month = m || today().slice(0, 7);
+  if (!configured) return;
   const id = ++serial;
-  status = "동기화 중…";
-  redraw();
-  const first = m + "-01",
-    last = new Date(Date.UTC(+m.slice(0, 4), +m.slice(5), 1))
+  status = "불러오는 중…";
+  if (showing) redraw();
+  // "다가오는 일정"용 오늘부터 90일 + 지금 보고 있는 달
+  const first = month + "-01",
+    last = new Date(Date.UTC(+month.slice(0, 4), +month.slice(5), 1))
       .toISOString()
       .slice(0, 10);
-  // "다가오는 일정"용으로 오늘부터 90일 + 지금 보고 있는 달만 불러와요
   const ranges = [[today(), shift(today(), 90)]];
   if (first < today() || last > ranges[0][1]) ranges.push([first, last]);
-  const failed = [];
-  const result = await Promise.all(
-    active.map(async (c) => {
-      try {
-        const map = new Map();
-        for (const [a, b] of ranges) {
-          const items = await pages(path(c), {
-            timeMin: midnight(a),
-            timeMax: midnight(b),
-            timeZone: "Asia/Seoul",
-            singleEvents: true,
-            maxResults: 1000,
-            fields:
-              "nextPageToken,items(id,etag,status,summary,start,end,recurringEventId,eventType,extendedProperties,attendees,locked)",
-          });
-          for (const raw of items) {
-            if (raw.status === "cancelled" || !raw.start) continue;
-            const start = raw.start.date || kst(raw.start.dateTime),
-              end = raw.end?.date || kst(raw.end.dateTime);
-            map.set(raw.id, {
-              c,
-              raw,
-              title: raw.summary || "제목 없음",
-              date: start.slice(0, 10),
-              clock: start.slice(11),
-              until:
-                end.length === 10 || end.endsWith("T00:00")
-                  ? end.slice(0, 10)
-                  : shift(end.slice(0, 10), 1),
-              who: [0, 2, 3, 4][c.slot],
-            });
-          }
-        }
-        return [...map.values()];
-      } catch {
-        failed.push(source[c.slot]);
-        return [];
-      }
-    }),
-  );
-  if (id !== serial) return;
-  records = result.flat();
-  status = failed.length
-    ? "불러오기 실패 · " + failed.join(", ")
-    : "동기화 완료 · " +
+  try {
+    const r = await call("list", {
+      ranges: ranges.map(([a, b]) => [midnight(a), midnight(b)]),
+    });
+    if (id !== serial) return;
+    records = [
+      ...r.home.map((x) => shape(HOME, x)),
+      ...r.holiday.map((x) => shape(HOLIDAY, x)),
+    ].filter(Boolean);
+    loaded = true;
+    status =
+      (r.holidayFailed ? "공휴일은 못 불러왔어요 · " : "") +
+      "동기화 완료 · " +
       new Date().toLocaleTimeString("ko-KR", {
         hour: "2-digit",
         minute: "2-digit",
       });
-  redraw();
+  } catch (e) {
+    if (id !== serial) return;
+    status = "불러오기 실패 · " + e.message;
+  }
+  if (showing) redraw();
 }
-function settings() {
-  const slots = me === 0 ? [0, 1, 2] : [1];
-  const choices = lists.filter(
-    (c) =>
-      ["reader", "writer", "owner"].includes(c.accessRole) &&
-      !c.id.includes("#holiday@"),
-  );
-  form(
-    "표시할 Google 캘린더",
-    {},
-    slots.map((i) => {
-      const match = choices.filter((c) =>
-        [c.summary, c.summaryOverride].some(
-          (name) => name === source[i] || (i === 1 && name === "우리가족 일정"),
-        ),
-      );
-      return [
-        "c" + i,
-        source[i],
-        [
-          ["-", "선택 안 함"],
-          ...choices.map((c, j) => [
-            String(j),
-            (c.summaryOverride || c.summary) +
-              (c.accessRole === "reader" ? " (읽기 전용)" : ""),
-          ]),
-        ],
-        String(
-          choices.findIndex(
-            (c) =>
-              c.id === active.find((a) => a.slot === i)?.id ||
-              (active.length === 0 && match.length === 1 && match[0] === c),
-          ),
-        ).replace("-1", "-"),
-      ];
-    }),
-    async (v) => {
-      const next = [];
-      for (const slot of slots) {
-        const c = choices[+v["c" + slot]];
-        if (!c) continue;
-        if (next.some((a) => a.id === c.id))
-          throw Error("같은 달력은 한 번만 선택하세요");
-        next.push({
-          id: c.id,
-          slot,
-          write: ["owner", "writer"].includes(c.accessRole),
-        });
-      }
-      if (!next.length) throw Error("표시할 캘린더를 하나 이상 선택하세요");
-      next.push({
-        slot: 3,
-        id:
-          lists.find((c) => c.id.includes("south_korea#holiday@"))?.id ||
-          holiday,
-        write: false,
-      });
-      if (automatic) await remember(next);
-      active = next;
-      records = [];
-      await sync();
-    },
-    false,
-  );
-}
-function connect() {
-  if (!window.google?.accounts?.oauth2)
-    throw Error(
-      "Google 인증 도구를 불러오지 못했습니다. 인터넷 연결을 확인해 주세요",
-    );
-  const user = me,
-    attempt = ++serial;
-  const client = google.accounts.oauth2.initTokenClient({
-    client_id,
-    scope,
-    include_granted_scopes: false,
-    error_callback: () => alert("연결이 취소됐거나 팝업이 차단됐습니다"),
-    callback: async (r) => {
-      if (attempt !== serial || me !== user) return;
-      if (r.error || !r.access_token)
-        return alert("Google 권한을 확인해 주세요");
-      token = r.access_token;
-      expires = Date.now() + Number(r.expires_in) * 1000 - 30000;
-      const key = token;
-      setTimeout(
-        () => {
-          if (token === key) {
-            reset();
-            dialog.close();
-            redraw();
-          }
-        },
-        Math.max(0, expires - Date.now()),
-      );
-      try {
-        lists = await pages("users/me/calendarList", {
-          fields: "nextPageToken,items(id,summary,summaryOverride,accessRole)",
-        });
-        if (token === key) {
-          redraw();
-          settings();
-        }
-      } catch (e) {
-        if (token === key) {
-          reset();
-          redraw();
-        }
-        alert(e.message);
-      }
-    },
-  });
-  client.requestAccessToken({ prompt: "select_account" });
-}
+
 export function toolbar(m) {
   month = m;
   showing = true;
   if (testing)
-    return "<small>체험판은 연습 일정만 저장해요. Google 연결은 배포한 앱에서 이용하세요.</small>";
+    return "<small>체험판은 연습 일정만 저장해요. 구글 집안일 달력은 가족 공유 모드에서 보여요.</small>";
+  if (!configured)
+    return "<small>구글 집안일 달력은 가족 공유 모드에서 보여요.</small>";
+  // 처음 달력 탭을 열었을 때 자동으로 한 번 불러오기
+  if (!loaded && !status) queueMicrotask(() => sync(m));
   return (
     '<section class="googlebar">' +
-    (token
-      ? btn("달력 선택", settings) +
-        btn("새로고침", () => sync()) +
-        btn(automatic ? "자동 연결 해제" : "연결 종료", async () => {
-          if (automatic) {
-            if (!confirm("이 기기의 자동 연결을 해제할까요?")) return;
-            await forget();
-          }
-          reset();
-          redraw();
-        })
-      : btn(
-          "Google 캘린더 연결",
-          () =>
-            modal(
-              "Google 연결",
-              "<p>본인 계정을 선택하세요. Google 권한은 계정의 여러 달력에 적용됩니다. 앱에서는 선택한 달력과 한국 공휴일만 읽습니다. 일정은 Google에 직접 저장합니다.</p>" +
-                (supported && configured
-                  ? btn(
-                      "자동 연결 시작",
-                      async () => {
-                        await begin(client_id, scope);
-                      },
-                      "primary wide",
-                    ) + "<p>이 기기에서 다음부터 자동으로 연결해요.</p>"
-                  : supported
-                    ? "<p>자동 연결은 calendar-gas.js에 GAS 웹 앱 주소를 넣으면 사용할 수 있어요.</p>"
-                    : "") +
-                btn(
-                  supported ? "이번만 연결" : "계정 선택",
-                  () => {
-                    dialog.close();
-                    connect();
-                  },
-                  "primary",
-                ),
-            ),
-          "primary",
-        )) +
-    (supported && configured && !token && expired
-      ? btn(
-          "자동 연결 다시 승인",
-          () => begin(client_id, scope),
-          "primary",
-        )
-      : supported && configured && !token && status.startsWith("자동 연결 실패")
-        ? btn("다시 시도", refreshSaved)
-        : "") +
+    btn("새로고침", () => sync()) +
     "<small>" +
     esc(status) +
     "</small></section>"
   );
 }
+
+// 구글 일정 추가·수정 창 (x가 있으면 수정)
 export function googleForm(c, d, x) {
-  const raw = x?.raw,
-    key = token;
-  const dest = path(c) + (raw ? "/" + encodeURIComponent(raw.id) : "");
+  const raw = x?.raw;
   const quest = raw?.extendedProperties?.private?.danhaQuest;
   const fields = [
     ["title", "일정", "text", x?.title || ""],
@@ -449,52 +138,46 @@ export function googleForm(c, d, x) {
     ],
     [
       "quest",
-      "내 일정 퀘스트",
+      "퀘스트로 쓰기",
       ["사용 안 함", "진행 중", "완료"],
       quest || "0",
     ],
   ];
   if (!raw) fields.push(["repeat", "반복", ["한 번", "매주", "매년"]]);
   form(
-    source[c.slot] + (raw?.recurringEventId ? " · 이번 회차만" : ""),
+    c.name + (raw?.recurringEventId ? " · 이번 회차만" : ""),
     {},
     fields,
     async (v) => {
-      if (key !== token) throw Error("다시 연결해 주세요");
       const timed = v.clock !== "",
         start = v.date + "T" + v.clock + ":00+09:00";
       if (v.quest === "2" && v.date > today())
         throw Error("미래 일정은 완료할 수 없어요");
       const body = {
         summary: v.title,
-        start: timed
-          ? { dateTime: start, timeZone: "Asia/Seoul" }
-          : { date: v.date },
+        start: timed ? { dateTime: start } : { date: v.date },
         end: timed
           ? {
               dateTime: new Date(
                 Date.parse(start) + v.duration * 60000,
               ).toISOString(),
-              timeZone: "Asia/Seoul",
             }
           : { date: shift(v.date, 1) },
-        extendedProperties: {
-          private: { ...raw?.extendedProperties?.private, danhaQuest: v.quest },
-        },
+        extendedProperties: { private: { danhaQuest: v.quest } },
       };
       if (+v.repeat > 0)
         body.recurrence = [
           "RRULE:FREQ=" + (v.repeat === "1" ? "WEEKLY" : "YEARLY"),
         ];
-      const saved = await request(
-        dest,
-        raw ? "PATCH" : "POST",
+      const { event } = await call("save", {
+        id: raw?.id,
+        etag: raw?.etag,
         body,
-        raw?.etag,
-      );
-      if (v.quest === "2" && saved.id && v.date <= today()) {
+      });
+      // 완료로 저장하면 보상 XP (같은 일정은 한 번만)
+      if (v.quest === "2" && event?.id) {
         try {
-          await credit(c, saved);
+          await credit(event);
         } catch {
           alert(
             "일정은 저장됐지만 보상 적립에 실패했어요. 완료 상태로 다시 저장해 주세요.",
@@ -509,14 +192,11 @@ export function googleForm(c, d, x) {
     dialog.querySelector(".modalBody").insertAdjacentHTML(
       "beforeend",
       btn(
-        "Google에서 이 일정 삭제",
+        "구글 달력에서 이 일정 삭제",
         async () => {
-          if (
-            key !== token ||
-            !confirm("Google 원본에서도 이 일정 한 건을 삭제할까요?")
-          )
+          if (!confirm("구글 달력 원본에서도 이 일정 한 건을 삭제할까요?"))
             return;
-          await request(dest, "DELETE", undefined, raw.etag);
+          await call("remove", { id: raw.id, etag: raw.etag });
           dialog.close();
           await sync();
         },
@@ -524,8 +204,11 @@ export function googleForm(c, d, x) {
       ),
     );
 }
+
+// 일정을 눌렀을 때 보여주는 창
 export function details(x) {
   const { raw, c } = x;
+  // 앱에서 고쳐도 안전한 일정만 수정 허용 (초대된 일정, 여러 날 종일 일정 등은 제외)
   const editable =
     c.write &&
     !raw.locked &&
@@ -533,7 +216,7 @@ export function details(x) {
     (!raw.eventType || raw.eventType === "default") &&
     (!raw.start.date || shift(raw.start.date, 1) === raw.end.date);
   modal(
-    source[c.slot],
+    c.name,
     "<p>" +
       esc(x.title) +
       "</p><p>" +
@@ -549,26 +232,26 @@ export function details(x) {
       "</p>" +
       (editable
         ? btn("수정 · 삭제", () => googleForm(c, x.date, x), "primary")
-        : "<p>읽기 전용 · 변경은 Google 캘린더에서 해주세요.</p>"),
+        : "<p>읽기 전용 · 변경은 구글 캘린더에서 해주세요.</p>"),
   );
 }
+
 export function label(x) {
   const q = x.raw.extendedProperties?.private?.danhaQuest;
   return (
-    source[x.c.slot] +
+    x.c.name +
     (x.raw.recurringEventId ? " · 반복" : "") +
     (q === "1" ? " · □ 퀘스트" : q === "2" ? " · ✓ 완료" : "")
   );
 }
 
-async function credit(c, event) {
-  const owner = me,
-    key = token;
+async function credit(event) {
+  const owner = me;
   const bytes = await crypto.subtle.digest(
     "SHA-256",
-    new TextEncoder().encode(JSON.stringify([owner, c.id, event.id])),
+    new TextEncoder().encode(JSON.stringify([owner, HOME.key, event.id])),
   );
-  if (owner !== me || key !== token) return;
+  if (owner !== me) return;
   const id =
     "gquest_" +
     Array.from(new Uint8Array(bytes), (b) =>
@@ -590,13 +273,8 @@ async function credit(c, event) {
     true,
   );
 }
-window.addEventListener("online", () => {
-  if (!token && supported && configured && started && !dialog.open)
-    refreshSaved();
-});
+
+// 다른 앱에 갔다가 돌아오면, 달력 탭을 보고 있을 때만 새로 불러오기
 document.addEventListener("visibilitychange", () => {
-  // 달력 탭을 보고 있을 때만 다시 불러와요 (가계부 등 다른 탭에서는 그대로)
-  if (document.hidden || !showing) return;
-  if (automatic && Date.now() >= expires) refreshSaved();
-  else if (token && month && !dialog.open) sync();
+  if (!document.hidden && showing && loaded && !dialog.open) sync();
 });
