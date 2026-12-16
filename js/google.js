@@ -69,7 +69,7 @@ async function refreshSaved() {
 import { me, save, data } from "./store.js";
 import { btn, modal, dialog, form, esc } from "./ui.js";
 import { today, shift } from "./game.js";
-import { testing, now } from "./mode.js";
+import { shared, testing, now } from "./mode.js";
 const client_id =
   "339411103005-ovb6p49ggir9ru3ls8upf8eb5n7k6ttu.apps.googleusercontent.com";
 const scope = ["calendar.calendarlist.readonly", "calendar.events"]
@@ -353,6 +353,25 @@ export function toolbar(m) {
   month = m;
   if (testing)
     return "<small>체험판은 연습 일정만 저장해요. Google 연결은 배포한 앱에서 이용하세요.</small>";
+  if (
+    !shared &&
+    !token &&
+    location.origin === "https://kimssmy-design.github.io" &&
+    location.pathname.startsWith("/danha/")
+  ) {
+    return (
+      '<section class="googlebar">' +
+      btn(
+        "가족 공유로 열기",
+        () => location.assign("./?shared&tab=calendar"),
+        "primary",
+      ) +
+      btn("이번만 연결", connect) +
+      "<small>자동 연결은 가족 공유에서 설정하세요. 이 기기 기록은 따로 보관돼요.</small><small>" +
+      esc(status) +
+      "</small></section>"
+    );
+  }
   return (
     '<section class="googlebar">' +
     (token
