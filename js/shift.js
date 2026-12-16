@@ -52,10 +52,11 @@ const DAYNAME = { duty: "🚒 근무날", after: "💤 퇴근날", off: "🧺 �
 
 // 그날 현우 몫의 집안일을 쉬는지 (근무날)
 export const away = (d = todayK()) => kind(d) === "duty";
-// 육아 퀘스트·집안일의 "현우 일정" 반복: 1 = 집에 있는 날(퇴근날·비번날), 2 = 비번날만
+// 육아 퀘스트·집안일의 "현우 일정" 반복: 1 = 집에 있는 날(퇴근날·비번날), 2 = 비번날만, 3 = 근무날만
 export function onDay(on, d = todayK()) {
   const k = kind(d);
   if (!k || !on) return true;
+  if (on === 3) return k === "duty";
   return on === 2 ? k === "off" : k !== "duty";
 }
 // 이번 주 현우가 집에 있는 날 수 (주간 목표를 그만큼만 세요)
@@ -83,7 +84,7 @@ export function shiftLine(draw) {
     figure(60) +
       "<span><b>현우 · " + icon + " " + text + "</b><small>" +
       (p === "duty"
-        ? "오늘 현우 퀘스트는 쉬어요"
+        ? "현우 집안일은 쉬어요 · 단하랑 영상통화"
         : p === "sleep"
           ? "13시까지 푹 자요"
           : p === "home"
@@ -175,11 +176,26 @@ export function dutyDays(from, n) {
 // (이미 등원·하원 퀘스트가 있으면 만들지 않아요. 지워도 다시 생기지 않아요.)
 let seeding = false;
 export async function seedBaby() {
-  if (seeding || !config().on || item("shiftseed")) return;
+  if (seeding) return;
   if (!data.some((x) => x.c === "items" && x.type === "task")) return; // 아직 불러오는 중
   seeding = true;
   try {
     const baby = data.filter((x) => x.c === "items" && x.type === "baby");
+    // 육아 퀘스트는 담당 없이 "먼저 한 사람" 기록으로 (선영·함께 담당 → 누구든, 한 번만)
+    if (!item("babyopen")) {
+      for (const q of baby.filter((x) => x.who === 0 || x.who === 2))
+        await save({ ...q, who: 3 });
+      await save({ id: "babyopen", type: "babyopen" });
+    }
+    // 현우 전용: 근무날 영상통화 · 비번날 노란마트
+    if (config().on && !item("shiftseed2")) {
+      if (!baby.some((x) => /영상통화/.test(x.title)))
+        await save({ id: "shift_call", type: "baby", title: "단하랑 영상통화", who: 1, freq: 0, on: 3 });
+      if (!baby.some((x) => /노란마트/.test(x.title)))
+        await save({ id: "shift_mart", type: "baby", title: "단하랑 노란마트 가기", who: 1, freq: 0, on: 2 });
+      await save({ id: "shiftseed2", type: "shiftseed" });
+    }
+    if (!config().on || item("shiftseed")) return;
     if (!baby.some((x) => /하원/.test(x.title)))
       await save({ id: "shift_pickup", type: "baby", title: "단하 하원", who: 1, freq: 0, on: 1 });
     if (!baby.some((x) => /등원/.test(x.title)))

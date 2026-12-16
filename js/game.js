@@ -58,7 +58,8 @@ export function stats(p) {
     streak,
     total: hits.length,
     tickets: tickets(list),
-    count: hits.filter((x) => x.date >= monday(today())).length,
+    // 주간 목표는 집안일만 세요 (육아는 나눠서 비교할 일이 아니라서 빼요)
+    count: hits.filter((x) => x.kind !== "baby" && x.date >= monday(today())).length,
   };
 }
 // ── 면제권 ──
@@ -144,7 +145,7 @@ export async function settle() {
       return; // 예전 규칙으로 이미 정산된 주
     const met = [0, 1].every(
       (o) =>
-        rows("done").filter((x) => x.owner === o && monday(x.date) === w)
+        rows("done").filter((x) => x.owner === o && x.kind !== "baby" && monday(x.date) === w)
           .length >= target(o, w),
     );
     if (!met) return;

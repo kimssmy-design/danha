@@ -140,7 +140,7 @@ export const empty = (t) => '<p class="empty">' + t + "</p>";
 export const emptyAction = (t, label, fn) =>
   '<div class="emptyBox"><p>' + t + "</p>" + btn(label, fn, "on") + "</div>";
 export const tag = (p) =>
-  '<span class="tag p' + p + '">' + ["선영", "현우", "함께"][p] + "</span>";
+  '<span class="tag p' + p + '">' + ["선영", "현우", "함께", "누구든"][p] + "</span>";
 export const line = (title, sub, fn, cls = "") =>
   btn(
     "<span>" + esc(title) + "<small>" + esc(sub) + "</small></span>›",

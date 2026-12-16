@@ -15,7 +15,7 @@ import { today, rows, stats, done, doneId, names } from "./game.js";
 import { btn, modal, dialog, tag, form, empty, emptyAction, esc, line } from "./ui.js";
 import { pix } from "./pixels.js";
 import { celebrate, onPropTap, status } from "./mood.js";
-import { startRow, startTask, minutesFor, usual, avoided, splitTask } from "./start.js";
+import { startRow, startTask, minutesFor, usual, avoided, splitTask, toast } from "./start.js";
 import { phase, PHASE, onDay, shiftLine, seedBaby } from "./shift.js";
 let filter = 0,
   redraw = () => {};
@@ -242,18 +242,18 @@ function lastWish() {
 }
 export function quest(type, x) {
   if (type === "task") return editTask(x);
-  x ??= { type, who: me, freq: 0 };
+  x ??= { type, who: 3, freq: 0 };
   form(
     "육아 퀘스트",
     x,
     [
       ["title", "할 일"],
-      ["who", "담당", names],
+      ["who", "담당", [...names, "누구든 (먼저 한 사람)"]],
       ["freq", "반복", ["데일리", "주간"]],
       [
         "on",
         "하는 날",
-        ["매일", "현우 집에 있는 날 (퇴근날·비번날)", "현우 비번날만"],
+        ["매일", "현우 집에 있는 날 (퇴근날·비번날)", "현우 비번날만", "현우 근무날만"],
         x.on || 0,
       ],
     ],
@@ -291,7 +291,7 @@ function icon(q) {
 }
 function task(q) {
   const hit = done(q, me),
-    mine = q.who === me || q.who === 2,
+    mine = q.who === me || q.who >= 2,
     monthly = /매달|분기/.test(q.rule),
     duo = q.who === 2,
     xp = monthly ? 50 : q.freq ? 30 : duo ? 20 : 10,
@@ -368,7 +368,8 @@ function task(q) {
     btn(
       esc(q.title) +
         " " +
-        tag(q.who) +
+        // 누구든 퀘스트는 끝낸 사람 이름을 보여줘요
+        tag(hit && q.who === 3 ? hit.owner : q.who) +
         "<small>" +
         // 목록에는 시각·반복 규칙만. 보상은 체크할 때 "+XP" 알림으로 보여줘요.
         // 난이도는 어려움·특별일 때만 ★로 표시
@@ -404,15 +405,60 @@ function task(q) {
     (!hit && mine && stats(me).tickets
       ? btn("면제", () => confirm("보상 없이 면제할까요?") && check(true))
       : "") +
+    heart(q, hit) +
     "</div>"
+  );
+}
+// ── 고마워 하트: 상대가 끝낸 일에 ♡ (보상 없음, 상대 화면에 한 번 알림) ──
+const thanksOf = (hit) =>
+  data.find((x) => x.c === "items" && x.id === "thanks_" + hit.id);
+function heart(q, hit) {
+  if (!hit || hit.skip || hit.owner === me || ![0, 1].includes(hit.owner)) return "";
+  const sent = thanksOf(hit);
+  return btn(
+    sent ? "♥" : "♡",
+    () =>
+      sent
+        ? save(sent, true)
+        : save({
+            id: "thanks_" + hit.id,
+            type: "thanks",
+            from: me,
+            to: hit.owner,
+            title: q.title,
+            time: now(),
+          }).then(() => toast("♥ " + names[hit.owner] + "에게 고마움을 전했어요")),
+    "heart" + (sent ? " on" : ""),
+  );
+}
+// 내가 받은 하트는 한 번만 알려줘요 (이 기기 기준)
+function thanksToast() {
+  const seen = new Set(JSON.parse(localStorage.getItem("thanksSeen") || "[]"));
+  const fresh = data.filter(
+    (x) => x.c === "items" && x.type === "thanks" && x.to === me && !seen.has(x.id),
+  );
+  if (!fresh.length) return;
+  fresh.forEach((x) => seen.add(x.id));
+  localStorage.setItem("thanksSeen", JSON.stringify([...seen].slice(-200)));
+  const x = fresh[fresh.length - 1];
+  setTimeout(
+    () =>
+      toast(
+        "♥ " + ["선영이", "현우가"][x.from] + " '" + x.title + "'" +
+          (fresh.length > 1 ? " 외 " + (fresh.length - 1) + "개" : "") +
+          "에 고마워했어요",
+        3500,
+      ),
+    300,
   );
 }
 let late = new Set();
 export function tasks(type, draw) {
   redraw = draw;
   late = new Set(type === "task" ? status().late : []);
-  // 처음 한 번: 현우 일정에 맞춘 단하 등원·하원 퀘스트 만들기
+  // 처음 한 번: 현우 일정에 맞춘 단하 퀘스트 만들기
   if (type === "baby") queueMicrotask(() => seedBaby().catch(() => {}));
+  thanksToast();
   if (type === "baby" && !rows("baby").length) {
     const suggestions = [
       ["잠자리 책 읽기", 0],
@@ -434,7 +480,14 @@ export function tasks(type, draw) {
   return (
     '<div class="questList"><h2>' +
     (type === "baby" ? "단하 · 육아" : "집안일") +
-    ' 퀘스트</h2><div class="tabs seg" role="group" aria-label="담당 필터">' +
+    " 퀘스트</h2>" +
+    // 단하 탭은 사람별 숫자 대신 가족 합계만
+    (type === "baby"
+      ? '<p class="babyTotal">오늘 단하 돌봄 <b>' +
+        rows("done").filter((x) => x.kind === "baby" && x.date === today() && !x.skip).length +
+        "개</b> ✓</p>"
+      : "") +
+    '<div class="tabs seg" role="group" aria-label="담당 필터">' +
     ["전체", "내 담당", "함께"]
       .map((s, i) =>
         btn(
@@ -458,7 +511,8 @@ export function tasks(type, draw) {
             ? worklist()
             : rows(type).filter((q) => done(q, 0) || done(q, 1) || onDay(q.on))
         ).filter(
-          (q) => q.freq === i && (!filter || q.who === (filter === 1 ? me : 2)),
+          // "누구든" 퀘스트는 내 담당·함께 어느 쪽에서도 보여요
+          (q) => q.freq === i && (!filter || q.who === 3 || q.who === (filter === 1 ? me : 2)),
         );
         return (
           "<h3>" +
@@ -472,7 +526,7 @@ export function tasks(type, draw) {
             (filter
               ? empty("해당하는 퀘스트가 없어요")
               : emptyAction("등록된 퀘스트가 없어요", "＋ 퀘스트 추가", () =>
-                  quest(type, type === "baby" ? { type, who: me, freq: i } : undefined),
+                  quest(type, type === "baby" ? { type, who: 3, freq: i } : undefined),
                 )))
         );
       })

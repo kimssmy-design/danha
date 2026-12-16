@@ -372,3 +372,19 @@ button.shiftLine {
   font-style: normal;
   line-height: 1;
 }
+
+/* ── 육아: 누구든 · 가족 합계 · 고마워 하트 ── */
+.tag.p3 { background: #f3e6c4; color: #6d311e; }
+.babyTotal { margin: 0 0 8px; text-align: center; font-size: 14px; }
+.task .heart {
+  flex: none;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  font-size: 20px;
+  color: #c74530;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+}
+.task .heart.on { color: #e0496a; }
