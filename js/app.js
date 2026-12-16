@@ -36,7 +36,7 @@ function testMenu() {
       today() +
       "</p><p>시간을 앞당겨 주간 목표와 반복 일정을 확인하세요. 실제 기록에는 영향이 없어요.</p>" +
       btn(
-        "보상 연습 · 100 XP + 1,000 코인",
+        "보상 연습 · 100 XP + 1,000 포인트",
         async () => {
           await save({
             type: "practice",
@@ -88,7 +88,7 @@ function help() {
       (installed() || testing
         ? ""
         : btn("홈 화면에 설치", install, "wide primary")) +
-      "<details><summary>게임 규칙</summary><p>100 XP마다 면제권 1장 · 월요일 목표 미달 시 최대 50골드와 벌칙 1장. 캐릭터를 누르면 용돈을 신청해요.</p><p>함께는 각자 체크하세요. 빨래는 세탁 → 건조 → 개기 순서예요. 가구는 보관함에서 골라 옮겨요.</p></details><details><summary>기록 · 저장 설정</summary><p>사진은 축소돼요. 원본은 따로 보관하세요.</p>" +
+      "<details><summary>게임 규칙</summary><p>레벨이 오를수록 다음 레벨까지 XP가 조금씩 더 필요해요. 면제권은 주간 올클리어마다 1장(최대 2장). 두 사람 모두 주간 목표를 채우면 월요일에 서로의 소원 카드가 하나씩 뽑혀요. 못 채워도 깎이는 건 없어요. 캐릭터를 누르면 용돈 포인트를 확인·신청해요.</p><p>함께는 각자 체크하세요. 빨래는 세탁 → 건조 → 개기 순서예요. 가구는 보관함에서 골라 옮겨요.</p></details><details><summary>기록 · 저장 설정</summary><p>사진은 축소돼요. 원본은 따로 보관하세요.</p>" +
       (demo
         ? btn(names[1 - me] + (me ? "으로 전환" : "로 전환"), () => {
             $("dialog").close();

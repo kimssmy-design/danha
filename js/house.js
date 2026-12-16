@@ -1,7 +1,7 @@
 import { gem } from "./ui.js";
 import { villageData as state, mutate } from "./store.js";
 import { btn, modal, dialog } from "./ui.js";
-import { stats, rows } from "./game.js";
+import { stats, rows, leveling, levelOf, villageXp, xpTo } from "./game.js";
 import { testing } from "./mode.js";
 const steps = [1, 5, 10, 15, 20, 30, 40, 50, 70, 100],
   rooms = "거실 주방 단하방 고양이방 서재 온실 다락방 별채 호숫가 농장".split(
@@ -14,25 +14,31 @@ const shops =
   unlock = [1, 5, 10, 15, 20, 25, 30, 50],
   goods = "화분 책장 가로등 캣타워 인형집 드레스 마법석 소파".split(" "),
   prices = [10, 25, 50, 100, 200];
-const xp = () =>
-  stats(0).xp + stats(1).xp + (testing ? state().practice || 0 : 0);
-export const level = () => Math.min(100, 1 + Math.floor(xp() / 100));
+const xp = villageXp;
+const vlevel = () => leveling(xp(), "village");
+export const level = () => Math.min(100, vlevel().level);
+// 지금 증축 단계 안에서 얼마나 왔는지 (0~100%)
+function progress() {
+  const i = stage();
+  if (i === steps.length - 1) return 100;
+  const v = vlevel();
+  return Math.min(
+    100,
+    (100 * (v.level - steps[i] + v.into / v.need)) / (steps[i + 1] - steps[i]),
+  );
+}
 const stage = () => steps.filter((n) => n <= level()).length - 1;
 export const balance = () =>
   (state().credit || 0) +
   rows("done").reduce((n, x) => n + (x.gems || 0), 0) +
   rows("bonus").reduce((n, x) => n + x.gems, 0) +
-  [0, 1].reduce(
-    (n, p) => n + 20 * Math.floor((1 + Math.floor(stats(p).xp / 100)) / 5),
-    0,
-  ) -
+  rows("wish").reduce((n, x) => n + (x.gems || 0), 0) +
+  [0, 1].reduce((n, p) => n + 20 * Math.floor(levelOf(p).level / 5), 0) -
   (state().spent || 0);
 export function expansion() {
-  const i = stage(),
-    start = (steps[i] - 1) * 100,
-    end = (steps[i + 1] - 1) * 100;
+  const i = stage();
   if (i === steps.length - 1) return "<small>모든 공간 개방 완료</small>";
-  return `<small>${rooms[i + 1]}까지 ${end - xp()} XP</small><span class="buildTrack"><i style="width:${(100 * (xp() - start)) / (end - start)}%"></i></span>`;
+  return `<small>${rooms[i + 1]}까지 ${xpTo(steps[i + 1], xp(), "village")} XP</small><span class="buildTrack"><i style="width:${progress()}%"></i></span>`;
 }
 export function house(i = stage()) {
   return (
@@ -46,7 +52,7 @@ export function house(i = stage()) {
 const extras = ["기념 액자", "축제 드레스", "별빛 장식", "왕실 장식"];
 function inventory() {
   const high = Math.max(
-    ...[0, 1].map((p) => 1 + Math.floor(stats(p).xp / 100)),
+    ...[0, 1].map((p) => levelOf(p).level),
   );
   return [
     ...(state().owned || []),
@@ -113,13 +119,10 @@ export function village(i = stage()) {
       xp() +
       " XP · " +
       (stage() < 9
-        ? "다음 증축까지 " + ((steps[stage() + 1] - 1) * 100 - xp()) + " XP"
+        ? "다음 증축까지 " + xpTo(steps[stage() + 1], xp(), "village") + " XP"
         : "마을 완성") +
       '</p><progress max="100" value="' +
-      (stage() === 9
-        ? 100
-        : (100 * (xp() - (steps[stage()] - 1) * 100)) /
-          ((steps[stage() + 1] - steps[stage()]) * 100)) +
+      progress() +
       '"></progress><div class="rline">' +
       btn("마을 상점", () => shop()) +
       btn("집 꾸미기", () => decorate(), "primary") +

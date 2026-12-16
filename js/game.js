@@ -1,5 +1,5 @@
-import { dateNow } from "./mode.js";
-import { data, save } from "./store.js";
+import { dateNow, testing } from "./mode.js";
+import { data, save, villageData, mutate } from "./store.js";
 export const names = ["선영", "현우", "함께"],
   writers = ["seonyeong", "hyunwoo", "gongyong"];
 export const today = dateNow;
@@ -56,43 +56,116 @@ export function stats(p) {
     xp,
     streak,
     total: hits.length,
-    tickets: Math.floor(xp / 100) - hits.filter((x) => x.skip).length,
+    tickets: tickets(list),
     count: hits.filter((x) => x.date >= monday(today())).length,
   };
 }
+// ── 면제권 ──
+// 주간 올클리어 보너스를 받을 때마다 1장, 최대 2장까지 모여요.
+// (처음에는 1장으로 시작해요. 예전처럼 레벨마다 주지 않아요.)
+function tickets(list) {
+  let t = 1;
+  const events = list
+    .filter(
+      (x) =>
+        (x.type === "done" && x.skip) ||
+        (x.type === "bonus" && String(x.id).split("_")[2] === "1"),
+    )
+    .sort((a, b) => a.time - b.time);
+  for (const x of events)
+    t = x.type === "done" ? Math.max(0, t - 1) : Math.min(2, t + 1);
+  return t;
+}
+
+// ── 레벨 곡선 ──
+// 다음 레벨까지 필요한 XP가 100, 120, 140 … 처럼 조금씩 늘어나요.
+// 예전 방식(100 XP마다 1레벨)으로 이미 오른 레벨은 그대로 두고,
+// 바꾼 시점 이후에 번 XP부터 새 곡선을 적용해요 (마을 데이터의 levelBase).
+const need = (L) => 100 + 20 * (L - 1);
+const oldLevel = (xp) => 1 + Math.floor(xp / 100);
+export function leveling(xp, key) {
+  const base = villageData().levelBase?.[key] || { level: 1, xp: 0 };
+  let level = base.level,
+    into = Math.max(0, xp - base.xp);
+  while (into >= need(level)) {
+    into -= need(level);
+    level++;
+  }
+  return { level, into, need: need(level) };
+}
+export const levelOf = (p) => leveling(stats(p).xp, "p" + p);
+export const villageXp = () =>
+  stats(0).xp + stats(1).xp + (testing ? villageData().practice || 0 : 0);
+// 지금 XP에서 목표 레벨까지 남은 XP
+export function xpTo(goal, xp, key) {
+  const s = leveling(xp, key);
+  if (s.level >= goal) return 0;
+  let n = s.need - s.into;
+  for (let L = s.level + 1; L < goal; L++) n += need(L);
+  return n;
+}
+// 처음 한 번만: 지금 레벨을 기준점으로 저장
+async function freezeLevels() {
+  if (villageData().levelBase) return;
+  const snap = (xp, cap = 999) => ({
+    level: Math.min(cap, oldLevel(xp)),
+    xp: xp - (xp % 100),
+  });
+  const base = {
+    p0: snap(stats(0).xp),
+    p1: snap(stats(1).xp),
+    village: snap(villageXp(), 100),
+  };
+  await mutate((v) => {
+    if (!v.levelBase) v.levelBase = base;
+  }).catch(() => {});
+}
+
+// ── 주간 정산: 벌칙 대신 소원 카드 ──
+// 지난주에 두 사람 모두 주간 목표를 채우면 가족 보석 20개 +
+// 각자의 소원 카드 하나씩이 뽑혀요. 못 채워도 아무것도 깎이지 않아요.
+// (예전 규칙으로 생긴 차감 기록은 지우지 않고 그대로 둬요.)
 let running = false;
 export async function settle() {
   if (running) return;
   running = true;
   try {
+    await freezeLevels();
     const week = monday(today()),
       start = data.find((x) => x.c === "weeks" && x.id === "start");
     if (!start)
       return await save({ c: "weeks", id: "start", date: week }, false, true);
-    for (let w = start.date; w < week; w = shift(w, 7))
-      for (const owner of [0, 1]) {
-        const id = w + "_" + owner;
-        if (data.some((x) => x.c === "weeks" && x.id === id)) continue;
-        const count = rows("done").filter(
-          (x) => x.owner === owner && monday(x.date) === w,
-        ).length;
-        if (count >= target(owner, w)) continue;
-        const cards = rows("card").filter((x) => x.owner !== owner);
-        await save(
-          {
-            id,
-            c: "weeks",
-            date: w,
-            owner,
-            time: Date.parse(shift(w, 7) + "T00:00:00+09:00"),
-            title:
-              cards[Math.floor(Math.random() * cards.length)]?.title ||
-              "설거지 3일",
-          },
-          false,
-          true,
-        );
-      }
+    const w = shift(week, -7),
+      id = "wish_" + w;
+    if (w < start.date) return;
+    if (rows("wish").some((x) => x.id === id)) return;
+    if (data.some((x) => x.c === "weeks" && x.date === w && x.owner != null))
+      return; // 예전 규칙으로 이미 정산된 주
+    const met = [0, 1].every(
+      (o) =>
+        rows("done").filter((x) => x.owner === o && monday(x.date) === w)
+          .length >= target(o, w),
+    );
+    if (!met) return;
+    const wish = (o) => {
+      const cards = rows("card").filter((x) => x.owner === o);
+      return (
+        cards[Math.floor(Math.random() * cards.length)]?.title ||
+        "원하는 소원 하나"
+      );
+    };
+    await save(
+      {
+        id,
+        type: "wish",
+        date: w,
+        time: Date.parse(week + "T00:00:00+09:00"),
+        gems: 20,
+        wishes: [wish(0), wish(1)],
+      },
+      false,
+      true,
+    );
   } finally {
     running = false;
   }

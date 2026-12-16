@@ -10,7 +10,7 @@ import {
   save,
 } from "./store.js";
 import { village, level, balance, expansion, house } from "./house.js";
-import { names, today, rows, stats, monday, done, shift } from "./game.js";
+import { names, today, rows, stats, monday, done, shift, levelOf } from "./game.js";
 import { now } from "./mode.js";
 import { btn, modal, dialog, money, form, esc } from "./ui.js";
 import { CATEGORIES } from "./categories.js";
@@ -108,10 +108,10 @@ function character() {
           .join(""),
     );
   modal(
-    names[p] + " · Lv." + (1 + Math.floor(a.xp / 100)),
+    names[p] + " · Lv." + levelOf(p).level,
     `<section class="growthSheet"><div class="heroStats"><i class="sprite s${p}"></i>
-    <div><strong>총 ${a.xp} XP</strong><progress aria-label="레벨 진행" value="${a.xp % 100}" max="100"></progress>
-    <small>다음 레벨까지 ${100 - (a.xp % 100)} XP</small><div>${a.coins} 골드 · 면제권 ${a.tickets}장</div></div></div>
+    <div><strong>총 ${a.xp} XP</strong><progress aria-label="레벨 진행" value="${levelOf(p).into}" max="${levelOf(p).need}"></progress>
+    <small>다음 레벨까지 ${levelOf(p).need - levelOf(p).into} XP</small><div>용돈 ${a.coins} 포인트 · 면제권 ${a.tickets}장</div></div></div>
     <div class="skills">${html}</div>${btn("칭호 · " + esc(current) + "  ▸", choose, "wide")}</section>`,
   );
 }

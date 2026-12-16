@@ -8,7 +8,7 @@ import {
   ruleLabel,
 } from "./routines.js";
 import { now } from "./mode.js";
-import { target } from "./game.js";
+import { target, levelOf, monday, shift } from "./game.js";
 import { sound, reward, portrait } from "./village.js";
 import { actor as me, me as registered, data, save } from "./store.js";
 import { today, rows, stats, done, doneId, names } from "./game.js";
@@ -36,21 +36,21 @@ onPropTap((q) => {
 });
 const pending = (p) =>
   data.find((x) => x.c === "claims" && x.owner === p && x.status === "대기");
-// 홈 화면용 작은 캐릭터 칩: 얼굴 · 이름 · 레벨 · 코인 (누르면 보상함)
+// 홈 화면용 작은 캐릭터 칩: 얼굴 · 이름 · 레벨 · 면제권 (누르면 보상함)
+// 용돈 포인트는 홈에서는 숨기고 보상함에서만 보여요.
 function chip(p) {
-  const { xp, coins, tickets } = stats(p);
+  const { tickets } = stats(p),
+    L = levelOf(p);
   return btn(
     portrait(p, 30) +
       "<span><b>" +
       names[p] +
       " <em>LV." +
-      (1 + Math.floor(xp / 100)) +
-      "</em></b><small>" +
-      pix(7, 14) +
-      coins +
-      (tickets ? " · 면제 " + tickets : "") +
+      L.level +
+      "</em></b><small>면제권 " +
+      tickets +
       '</small><i class="mini"><i style="width:' +
-      (xp % 100) +
+      Math.round((100 * L.into) / L.need) +
       '%"></i></i></span>',
     () => rewards(p),
     "chip p" + p + (p === me ? " me" : ""),
@@ -60,7 +60,11 @@ function rewards(p) {
   const a = stats(p),
     claim = pending(p);
   const history = data
-    .filter((x) => x.owner === p && ["claims", "weeks"].includes(x.c))
+    .filter(
+      (x) =>
+        (x.owner === p && ["claims", "weeks"].includes(x.c)) ||
+        (x.c === "items" && x.type === "wish"),
+    )
     .sort((a, b) => b.time - a.time);
   const act = async (v) => {
     if (v.status === "대기") {
@@ -74,14 +78,14 @@ function rewards(p) {
     dialog.close();
   };
   const card = (x = { type: "card", owner: registered }) =>
-    form("상대에게 줄 벌칙", x, [["title", "내용"]], (v) => save(v));
+    form("내 소원 카드", x, [["title", "소원 (예: 아침 설거지 대신해 주기)"]], (v) => save(v));
   modal(
     names[p] + " · 보상함",
     "<h3>" +
       a.coins +
-      " 코인</h3>1,000 코인 = 50,000원<p>면제권 " +
+      " 용돈 포인트</h3>1,000 포인트 = 50,000원<p>면제권 " +
       a.tickets +
-      "장 · 미완료 항목에서 사용</p>" +
+      "장 (최대 2장) · 주간 올클리어 보너스로 1장씩</p>" +
       (claim
         ? p === registered
           ? "상대 승인 대기 중"
@@ -104,7 +108,7 @@ function rewards(p) {
               "용돈 교환 신청",
               () => {
                 if (stats(p).coins < 1000)
-                  throw Error("1,000코인부터 신청할 수 있어요");
+                  throw Error("1,000포인트부터 신청할 수 있어요");
                 return act({
                   c: "claims",
                   owner: p,
@@ -134,21 +138,26 @@ function rewards(p) {
         )
         .join("") || empty("아직 완료한 일이 없어요")) +
       "</details>" +
-      "<h3>용돈 · 주간 벌칙</h3>" +
+      "<h3>용돈 · 소원 기록</h3>" +
       history
         .map(
           (x) =>
             "<p>" +
             esc(x.date) +
             " " +
-            (x.c === "weeks"
-              ? "최대 50코인 차감 / " + esc(x.title)
-              : "5만 원 " + esc(x.status)) +
+            (x.type === "wish"
+              ? "둘 다 목표 달성! 내 소원: " +
+                esc(x.wishes?.[p]) +
+                " · 들어줄 소원: " +
+                esc(x.wishes?.[1 - p])
+              : x.c === "weeks"
+                ? "(이전 규칙) 최대 50포인트 차감 / " + esc(x.title)
+                : "5만 원 " + esc(x.status)) +
             "</p>",
         )
         .join("") +
       (p === registered
-        ? "<h3>상대에게 줄 벌칙 카드</h3>" +
+        ? "<h3>내 소원 카드</h3><p><small>두 사람 모두 주간 목표를 채우면, 월요일에 서로의 소원이 하나씩 뽑혀요.</small></p>" +
           rows("card")
             .filter((x) => x.owner === registered)
             .map((x) => line(x.title, "수정", () => card(x)))
@@ -194,25 +203,35 @@ export function dashboard() {
       .map((t) => "<span>" + t + "</span>")
       .join("") +
     "</p>" +
+    // 함께 채우는 주간 목표: 둘 다 채우면 소원 카드
     btn(
-      names[me] +
-        " 이번 주 " +
-        a.count +
-        "/" +
-        target(me) +
-        " · " +
-        (a.count >= target(me)
-          ? "목표 달성"
-          : target(me) - a.count + "건 남음") +
-        "   ›",
+      "이번 주 " +
+        [0, 1]
+          .map((o) => names[o] + " " + stats(o).count + "/" + target(o))
+          .join(" · ") +
+        ([0, 1].every((o) => stats(o).count >= target(o))
+          ? " · 소원 확정!"
+          : " · 둘 다 채우면 소원") +
+        "  ›",
       () => rewards(me),
-      "wide " + (a.count >= target(me) ? "mint" : "danger"),
+      "wide " +
+        ([0, 1].every((o) => stats(o).count >= target(o)) ? "mint" : ""),
     ) +
+    lastWish() +
     (pending(1 - registered)
       ? btn("용돈 신청 도착 · 확인", () => rewards(1 - registered), "wide on")
       : "") +
     "</div>"
   );
+}
+// 지난주 소원이 뽑혔으면 이번 주 동안 한 줄로 보여줘요
+function lastWish() {
+  const w = rows("wish").find((x) => x.id === "wish_" + shift(monday(today()), -7));
+  return w
+    ? '<p class="statline">🎁 지난주 소원 · ' +
+        [0, 1].map((o) => names[o] + ": " + esc(w.wishes?.[o])).join(" / ") +
+        "</p>"
+    : "";
 }
 export function quest(type, x) {
   if (type === "task") return editTask(x);
@@ -266,12 +285,6 @@ function task(q) {
   async function check(skip) {
     if (hit) {
       if (hit.owner !== me) throw Error("완료한 사람이 취소할 수 있어요");
-      if (
-        !hit.skip &&
-        Math.floor((stats(me).xp - hit.xp) / 100) <
-          Math.floor(stats(me).xp / 100) - stats(me).tickets
-      )
-        throw Error("먼저 사용한 면제권을 취소하세요");
       if (confirm("완료를 취소할까요?")) {
         if (
           q.step &&
@@ -287,7 +300,8 @@ function task(q) {
       if (skip && stats(me).tickets < 1) throw Error("면제권이 없어요");
       sound();
       if (!skip) celebrate(q);
-      const before = stats(me).xp;
+      const L = levelOf(me),
+        up = !skip && L.into + xp >= L.need;
       await save(
         {
           id: doneId(q, me),
@@ -296,7 +310,7 @@ function task(q) {
           kind: q.type,
           duo,
           regular: !!q.freq,
-          gems: skip ? 0 : monthly ? 5 : q.freq || duo ? 2 : 0,
+          gems: 0, // 보석은 하루·주간 올클리어 보너스로만 줘요
           type: "done",
           owner: me,
           time: now(),
@@ -308,23 +322,17 @@ function task(q) {
         false,
         true,
       );
-      reward(!skip && (before % 100) + xp >= 100);
+      reward(up);
       document.querySelector(".reward")?.remove();
       const fx = document.createElement("div");
       fx.setAttribute("role", "status");
       fx.className = "reward";
+      // 알림에는 숫자 하나만 (용돈 포인트는 보상함에서 확인)
       fx.textContent = skip
         ? "면제 완료"
-        : (before % 100) + xp >= 100
-          ? "★ 레벨 업! 면제권 +1 ★"
-          : "+" + xp + " XP  ·  +" + coins + " 코인";
-      if (!skip) {
-        const gems = monthly ? 5 : q.freq || duo ? 2 : 0;
-        if ((before % 100) + xp >= 100)
-          fx.innerHTML += "<br>+" + xp + " XP · +" + coins + " 코인";
-        if (gems)
-          fx.innerHTML += ' · <i class="ruby" aria-label="보석"></i> +' + gems;
-      }
+        : up
+          ? "★ Lv." + (L.level + 1) + " 레벨 업! ★"
+          : "+" + xp + " XP";
       document.body.append(fx);
       setTimeout(() => fx.remove(), 1600);
     }

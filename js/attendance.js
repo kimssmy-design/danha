@@ -5,8 +5,21 @@ import { now } from "./mode.js";
 import { btn, modal } from "./ui.js";
 import { worklist } from "./routines.js";
 import { balance } from "./house.js";
-const gifts = [1, 2, 3, 4, 5, 7, 15];
-export const visited = () => villageData()["visit" + me]?.day === today();
+// 주간 도장판: 이번 주(월~일)에 들어온 날마다 도장 1개, 5개면 완성.
+// 연속이 아니어도 돼요. 하루 빠져도 손해 없이 이어서 찍어요.
+const gifts = [3, 4, 5, 7, 15];
+const board = () => {
+  const last = villageData()["visit" + me],
+    week = monday(today()),
+    hit = last?.day === today();
+  // 예전 연속 출석 기록(week 없음)은 새 판으로 시작
+  const count = last?.week === week ? last.n : hit ? 1 : 0;
+  return { hit, count, full: count >= gifts.length, week };
+};
+export const visited = () => {
+  const b = board();
+  return b.hit || b.full;
+};
 
 function bonus(f, day, p) {
   const tasks = worklist().filter(
@@ -18,7 +31,8 @@ function bonus(f, day, p) {
   }).length;
   const id = ["bonus", p, f, f ? monday(day) : day].join("_");
   const paid = rows("bonus").some((x) => x.id === id);
-  const [xp, coins, gems] = f ? [100, 30, 10] : [30, 10, 3];
+  // 보석은 이 올클리어 보너스로만 받아요. 주간 보너스는 면제권 1장도 함께.
+  const [xp, coins, gems] = f ? [100, 30, 15] : [30, 10, 5];
   const ready = !paid && count && count === tasks.length;
   async function collect() {
     if (day !== today() || p !== player) return attendance();
@@ -39,10 +53,9 @@ function bonus(f, day, p) {
     "<small>" +
     xp +
     " XP　" +
-    coins +
-    " 골드　" +
     gem +
     gems +
+    (f ? "　면제권 +1" : "") +
     "</small></div>" +
     (ready
       ? btn("받기", collect, "primary")
@@ -55,25 +68,24 @@ function bonus(f, day, p) {
 export function attendance() {
   const day = today(),
     who = me,
-    last = villageData()["visit" + who],
-    hit = visited();
-  const n = hit ? last.n : last?.day === shift(day, -1) ? (last.n % 7) + 1 : 1;
-  const prize = gifts[n - 1];
+    { hit, count, full, week } = board();
+  const n = hit || full ? count : count + 1,
+    prize = gifts[n - 1];
   const grid = gifts
     .map((x, i) => {
-      const claimed = i < n - 1 + Number(hit),
-        current = i === n - 1;
+      const claimed = i < count,
+        current = !hit && !full && i === count;
       return (
         '<div class="stamp ' +
         (claimed ? "collected" : current ? "available" : "") +
         '"><span>' +
-        (current ? "오늘" : i + 1 + "일") +
+        (current ? "오늘" : i + 1 + "번째") +
         "</span><strong>" +
         (claimed ? "✓" : gem) +
         " +" +
         x +
         "</strong>" +
-        (i === 6 ? "<small>발자국 장식</small>" : "") +
+        (i === gifts.length - 1 ? "<small>발자국 장식</small>" : "") +
         "</div>"
       );
     })
@@ -81,28 +93,33 @@ export function attendance() {
   async function claim() {
     if (who !== me || day !== today()) return attendance();
     await mutate((v) => {
-      if (v["visit" + who]?.day === day) throw Error("이미 출석했어요");
-      v["visit" + who] = { day, n };
-      if (n === 7) v.stamp = true;
-      v.credit = (v.credit || 0) + prize;
+      const last = v["visit" + who];
+      if (last?.day === day) throw Error("이미 출석했어요");
+      const done = last?.week === week ? last.n : 0;
+      if (done >= gifts.length) throw Error("이번 주 도장판을 다 채웠어요");
+      v["visit" + who] = { day, n: done + 1, week };
+      if (done + 1 === gifts.length) v.stamp = true;
+      v.credit = (v.credit || 0) + gifts[done];
     });
     attendance();
   }
-  const title = hit ? "출석 완료" : "오늘의 선물";
+  const title = hit ? "출석 완료" : full ? "이번 주 완성!" : "오늘의 선물";
   modal(
     "출석 보상",
     '<div class="rewardTop"><div class="treasure ' +
       (hit ? "opened" : "") +
       '"></div><div><small>' +
       names[me] +
-      " · 연속 " +
+      " · 이번 주 도장 " +
       n +
-      "일차</small><h3>" +
+      "/" +
+      gifts.length +
+      "</small><h3>" +
       title +
       "</h3><b>" +
       gem +
       " +" +
-      prize +
+      (prize || 0) +
       "</b></div><small>보유<br>" +
       gem +
       " " +
@@ -110,18 +127,16 @@ export function attendance() {
       '</small></div><div class="weekGifts">' +
       grid +
       "</div>" +
-      (hit
-        ? '<div class="received">✓ ' +
-          (n === 7
-            ? "7일 완주! 내일부터 새 출석판"
-            : "내일 보석 " + gifts[n] + "개") +
-          "</div>"
-        : btn("보석 " + prize + "개 받기", claim, "wide takeGift")) +
+      (full
+        ? '<div class="received">✓ 이번 주 도장판 완성! 월요일에 새 판이 열려요</div>'
+        : hit
+          ? '<div class="received">✓ 다음에 들어오면 보석 ' + gifts[count] + "개</div>"
+          : btn("보석 " + prize + "개 받기", claim, "wide takeGift")) +
       '<div class="bonusHead">' +
       names[player] +
       " · 완료 보너스</div>" +
       bonus(0, day, player) +
       bonus(1, day, player) +
-      "<details><summary>보상 조건</summary><p>면제 없이 열린 담당 집안일을 모두 완료하세요. 출석을 쉬면 1일차부터 시작해요. 보석은 가족이 함께 써요.</p></details>",
+      "<details><summary>보상 조건</summary><p>면제 없이 열린 담당 집안일을 모두 완료하세요. 도장은 이번 주에 들어온 날마다 1개씩, 연속이 아니어도 괜찮아요. 보석은 가족이 함께 써요.</p></details>",
   );
 }
