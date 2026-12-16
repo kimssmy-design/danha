@@ -1,3 +1,1 @@
-// 본인이 만든 별도 Apps Script 웹 앱의 /exec 주소만 입력하세요.
-// 텔레그램 봇 URL, OAuth 비밀번호, 토큰은 이 파일에 넣지 마세요.
-export const gasUrl = "";
+export const gasUrl = "https://script.google.com/macros/s/AKfycbw3eQl9MXVzzUa9oMU-rWuUCTlUt8X9Z-oEZ8LnHuyTymhcYyA_Ko64KmgupNic6_ez/exec";
