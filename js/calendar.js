@@ -56,7 +56,7 @@ function importDates(draw) {
 }
 import { today, day, shift, names, rows } from "./game.js";
 import { save } from "./store.js";
-import { btn, form, line, empty, modal, dialog } from "./ui.js";
+import { btn, form, line, empty, emptyAction, modal, dialog } from "./ui.js";
 let date = today();
 const repeat = ["한 번", "매주", "매년"];
 export function eventForm(x) {
@@ -181,7 +181,7 @@ export function calendar(draw) {
     "</h3>" +
     (on(date)
       .map((x) => entry(x, date))
-      .join("") || empty("일정이 없어요")) +
+      .join("") || emptyAction("일정이 없어요", "＋ 이날 일정 추가", () => eventForm())) +
     "<h3>다가오는 일정</h3>" +
     (soon.slice(0, 5).join("") || empty("90일 안에 예정된 일정이 없어요"))
   );

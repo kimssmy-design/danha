@@ -2,7 +2,7 @@ import { now } from "./mode.js";
 import { CATEGORIES } from "./categories.js";
 import { me, data, save } from "./store.js";
 import { today, shift, writers, names } from "./game.js";
-import { btn, form, line, money, empty } from "./ui.js";
+import { btn, form, line, money, emptyAction } from "./ui.js";
 const labels = ["선영", "현우", "공용"];
 let month = today().slice(0, 7),
   from = month + "-01",
@@ -84,10 +84,15 @@ export function ledger(draw) {
     month +
     "</h2>" +
     btn("▶", () => change(1)) +
-    "</header><section class=ledgerTotal>기간 합계<h1>" +
+    "</header><section class=ledgerTotal>" +
+    // 한 달 전체면 "12월 합계", 기간을 직접 고르면 그 기간을 보여줘요
+    (from === month + "-01" && to === last(month)
+      ? +month.slice(5) + "월 합계"
+      : from.slice(5) + " ~ " + to.slice(5) + " 합계") +
+    "<h1>" +
     money(sum(list)) +
     "</h1>" +
-    btn(from + " ~ " + to, () =>
+    btn("기간 직접 고르기 ›", () =>
       form(
         "기간 선택",
         { from, to },
@@ -103,6 +108,7 @@ export function ledger(draw) {
           draw();
         },
       ),
+      "link",
     ) +
     '<p class="' +
     (dining > 200000 ? "danger" : "") +
@@ -151,6 +157,7 @@ export function ledger(draw) {
               () => expense(x),
             ),
           )
-          .join("") || empty("이 기간에 지출이 없어요"))
+          .join("") ||
+        emptyAction("이 기간에 지출이 없어요", "＋ 지출 기록", () => expense()))
   );
 }

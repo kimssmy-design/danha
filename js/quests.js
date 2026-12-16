@@ -12,7 +12,7 @@ import { target } from "./game.js";
 import { sound, reward, portrait } from "./village.js";
 import { actor as me, me as registered, data, save } from "./store.js";
 import { today, rows, stats, done, doneId, names } from "./game.js";
-import { btn, modal, dialog, tag, form, empty, esc, line } from "./ui.js";
+import { btn, modal, dialog, tag, form, empty, emptyAction, esc, line } from "./ui.js";
 import { pix } from "./pixels.js";
 let filter = 0;
 const pending = (p) =>
@@ -394,7 +394,12 @@ export function tasks(type, draw) {
             ? "일정별 갱신"
             : (i ? "월요일" : "매일") + " 00:00") +
           "</small></h3>" +
-          (list.map(task).join("") || empty("등록된 퀘스트가 없어요"))
+          (list.map(task).join("") ||
+            (filter
+              ? empty("해당하는 퀘스트가 없어요")
+              : emptyAction("등록된 퀘스트가 없어요", "＋ 퀘스트 추가", () =>
+                  quest(type, type === "baby" ? { type, who: me, freq: i } : undefined),
+                )))
         );
       })
       .join("") +

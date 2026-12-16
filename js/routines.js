@@ -100,16 +100,17 @@ export function editTask(
         "주말 설정",
         ["기본 시각 또는 아래 시각", "주말 제외"],
         q.weekend === "-" ? 1 : 0,
+        "advanced",
       ],
       [
         "weekend",
         "주말 시각 (선택)",
         "time",
         q.weekend === "-" ? "" : q.weekend,
-        "optional",
+        "optional advanced",
       ],
       ...(q.step
-        ? [["chain", "빨래 순서", ["독립 실행", "순서 유지"], 1]]
+        ? [["chain", "빨래 순서", ["독립 실행", "순서 유지"], 1, "advanced"]]
         : []),
     ],
     (v) => {

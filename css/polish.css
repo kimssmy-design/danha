@@ -180,3 +180,119 @@ body .tools > small {
   color: var(--muted);
   opacity: 0.8;
 }
+
+/* ── 6. 빈 화면 + 바로 추가 버튼 ── */
+.emptyBox {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  margin: 8px 0;
+  padding: 16px 12px;
+  border: 2px dashed #d9b47c;
+  border-radius: 6px;
+  background: #fff6dc;
+  text-align: center;
+}
+.emptyBox p {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--fs-sm);
+}
+body .emptyBox button {
+  min-height: 40px;
+  padding-inline: 18px;
+  font-size: var(--fs-sm);
+}
+
+/* ── 7. 가계부: 기간 고르기는 작은 글자 링크 ── */
+body .ledgerTotal .link {
+  display: inline-block;
+  width: auto;
+  min-height: 30px;
+  margin: 2px 0 6px;
+  padding: 2px 0;
+  border: none;
+  box-shadow: none;
+  background: transparent;
+  color: #77481d;
+  font-size: var(--fs-xs);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* ── 8. 입력창 "더 보기" ── */
+details.more {
+  margin: 6px 0 12px;
+  padding: 6px 10px;
+  border: 2px dashed #d9b47c;
+  border-radius: 6px;
+}
+details.more summary {
+  cursor: pointer;
+  color: #77481d;
+  font-size: var(--fs-sm);
+  padding: 4px 0;
+}
+details.more[open] summary {
+  margin-bottom: 6px;
+}
+
+/* ── 제목 스타일 통일 ──
+   큰 제목(h2): 가운데 + 양쪽 ✦ 장식
+   작은 제목(h3): 왼쪽 + 앞에 금색 네모 */
+body main .questList h2,
+body main[data-page="3"] > h2 {
+  text-align: center;
+  margin: 14px 0 8px;
+}
+body main .questList h2:before,
+body main .questList h2:after,
+body main[data-page="3"] > h2:before,
+body main[data-page="3"] > h2:after {
+  content: "✦";
+  color: #769337;
+  margin: 0 9px;
+}
+body main h3 {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  margin: 14px 0 6px;
+  text-align: left;
+}
+body main h3:before {
+  content: "";
+  flex: none;
+  width: 8px;
+  height: 8px;
+  background: #e0a630;
+  box-shadow: 1px 1px #77481d;
+  align-self: center;
+}
+
+/* ── 달력 점 색: 가족·집안일은 초록 (현우 파랑과 구분) ── */
+body .dot.p2 {
+  background: #2f9a5a;
+}
+
+/* ── 아래 고정 영역 줄이기 ── */
+body footer {
+  padding-top: 4px;
+}
+body .actions {
+  margin-bottom: 4px;
+}
+body .actions button {
+  min-height: 38px;
+  padding-block: 4px;
+}
+body nav button {
+  min-height: 0;
+  padding: 2px 0;
+  line-height: 1.2;
+}
+body nav .item {
+  width: 24px;
+  height: 24px;
+  margin-bottom: 1px;
+}

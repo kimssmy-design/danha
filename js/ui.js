@@ -47,10 +47,15 @@ export function modal(title, body) {
   dialog.scrollTop = 0;
 }
 export function form(title, row, fields, submit, canDelete = true) {
+  // opts에 "advanced"가 들어간 칸은 "더 보기" 안에 접어 둬요
+  const more = [];
   const html = fields
     .map(([key, label, kind = "text", value = row[key] ?? "", opts = ""]) => {
+      const advanced = /\badvanced\b/.test(opts);
+      opts = opts.replace(/\badvanced\b/, "");
       const attrs = ' name="' + key + '" ' + opts;
-      return (
+      const out = (h) => (advanced ? (more.push(h), "") : h);
+      return out(
         "<label>" +
         label +
         (Array.isArray(kind)
@@ -81,10 +86,15 @@ export function form(title, row, fields, submit, canDelete = true) {
             '" ' +
             (kind === "file" || opts.includes("optional") ? "" : "required") +
             ">") +
-        "</label>"
+        "</label>",
       );
     })
-    .join("");
+    .join("") +
+    (more.length
+      ? '<details class="more"><summary>더 보기</summary>' +
+        more.join("") +
+        "</details>"
+      : "");
   modal(
     title,
     "<form>" +
@@ -126,6 +136,9 @@ export function form(title, row, fields, submit, canDelete = true) {
   };
 }
 export const empty = (t) => '<p class="empty">' + t + "</p>";
+// 빈 화면 + 바로 추가 버튼 (냉장고 빈 화면과 같은 패턴)
+export const emptyAction = (t, label, fn) =>
+  '<div class="emptyBox"><p>' + t + "</p>" + btn(label, fn, "on") + "</div>";
 export const tag = (p) =>
   '<span class="tag p' + p + '">' + ["선영", "현우", "함께"][p] + "</span>";
 export const line = (title, sub, fn, cls = "") =>

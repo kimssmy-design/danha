@@ -1,7 +1,7 @@
 import { now } from "./mode.js";
 import { today, rows, names } from "./game.js";
 import { save, me } from "./store.js";
-import { btn, line, form, empty, esc } from "./ui.js";
+import { btn, line, form, emptyAction, esc } from "./ui.js";
 let shopping = 0;
 export function food(x = { type: shopping ? "shop" : "food", checked: false }) {
   form(
@@ -119,6 +119,6 @@ export function notes() {
             : "") +
           line(x.title, x.date + " · " + names[x.owner], () => diary(x)),
       )
-      .join("") || empty("단하의 하루를 남겨 보세요"))
+      .join("") || emptyAction("단하의 하루를 남겨 보세요", "＋ 첫 일기 쓰기", () => diary()))
   );
 }
