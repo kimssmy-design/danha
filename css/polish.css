@@ -712,9 +712,9 @@ button.gAct[disabled] { opacity: 0.7; font-size: 14px; }
 /* 마당 가족 레이어: 같은 크기 그림을 정확히 겹쳐요 */
 .garden .yard .family {
   position: absolute;
-  left: 42%;
-  bottom: 2%;
-  width: 50%;
+  left: 50%;
+  bottom: -10%;
+  width: 54%;
   aspect-ratio: 1900 / 900;
   transform: translateX(-50%);
   pointer-events: none;

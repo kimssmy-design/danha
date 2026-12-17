@@ -9,9 +9,6 @@ import { decorDone } from "./closet.js";
 
 const LAND = ["spring", "summer", "autumn", "winter"];
 const art = (path) => "art/" + path + ".webp";
-// 집 단계별 높이·최대 폭(%) (단계가 오를수록 집이 커져요)
-const HOME_H = [43, 47, 46, 49, 63, 65, 70, 72, 76, 79],
-  HOME_W = [18, 22, 26, 29, 31, 33, 34, 36, 38, 40];
 
 function img(file, x, h, bottom, cls = "", maxW = 45) {
   return (
@@ -19,32 +16,42 @@ function img(file, x, h, bottom, cls = "", maxW = 45) {
     '" style="left:' + x + "%;height:" + h + "%;bottom:" + bottom + "%;max-width:" + maxW + '%">'
   );
 }
-// 가족 그림은 같은 크기(1900×900)의 투명 레이어를 겹쳐요 (art/holding)
-//  parents = 엄마·아빠·고양이, duty = 아빠가 근무복, danha_0 = 기본 옷, danha_1~7 = 드레스
-const danhaLayer = () => {
-  const id = (villageData().wear || {}).d || "";
-  const m = /^dress(\d)$/.exec(id);
-  return m ? +m[1] + 1 : 0;
-};
+// 가족 그림은 같은 크기(1900×900)의 투명 레이어를 사람별로 겹쳐요 (art/holding)
+//  cats = 고양이 둘 · mom_* / dad_* / kid_* = 사람별 옷 · danha_0~7 = 단하 기본·드레스
+//  옷장에서 입힌 옷이 사람마다 따로 반영돼요 (섞어 입어도 손 위치가 맞아요)
+const wear = () => villageData().wear || {};
+const MOM = { spring: "mom_spring", autumn: "mom_autumn", family: "mom_family" },
+  DAD = { summer: "dad_summer", winter: "dad_winter", family: "dad_family" },
+  KID = { spring: "kid_spring", summer: "kid_summer", autumn: "kid_autumn", winter: "kid_winter", family: "kid_family" };
+function layers(duty) {
+  const w = wear(),
+    dress = /^dress(\d)$/.exec(w.d || "");
+  return [
+    "cats",
+    MOM[w[0]] || "mom_base",
+    // 근무 중에는 근무복이 먼저예요
+    duty ? "dad_duty" : DAD[w[1]] || "dad_base",
+    dress ? "danha_" + (+dress[1] + 1) : KID[w.d] || "danha_0",
+  ];
+}
 export function yardHTML(s) {
   const stage = yardStage(),
     duty = phase() === "duty";
   return (
     img("land/" + LAND[s], 50, 100, 0, "vista", 100) +
-    // 큰 집은 살짝 왼쪽으로: 좁은 폰(S24·폴드 접은 화면)에서 오른쪽이 잘리지 않게
-    img((s === 3 ? "snow/" : "home/") + stage, Math.min(79, 92 - HOME_W[stage - 1] / 2), HOME_H[stage - 1], 17, "building", HOME_W[stage - 1]) +
+    // B안: 집은 가족 바로 뒤 가운데에 크게 (단계가 오르면 그림 자체가 더 웅장해져요)
+    img((s === 3 ? "snow/" : "home/") + stage, 50, 92, 32, "building", 100) +
     // 탐험 아이템 4종을 다 모은 계절 장식
-    (decorDone(s) ? img("decor/" + s, 89, 22, 3, "ornament") : "") +
+    (decorDone(s) ? img("decor/" + s, 86, 30, 4, "ornament") : "") +
     // 근무 중에는 아빠가 근무복, 단하는 옷장에서 입힌 드레스
     '<div class="family">' +
-    '<img src="' + art(duty ? "holding/duty" : "holding/parents") + '" alt="">' +
-    '<img src="' + art("holding/danha_" + danhaLayer()) + '" alt="">' +
+    layers(duty).map((n) => '<img src="' + art("holding/" + n) + '" alt="">').join("") +
     "</div>"
   );
 }
 // 바뀐 게 있을 때만 다시 그려요 (1분마다 불려도 깜빡이지 않게)
 export function paintYard(el, s) {
-  const key = JSON.stringify([s, yardStage(), phase() === "duty", decorDone(s), danhaLayer()]);
+  const key = JSON.stringify([s, yardStage(), decorDone(s), layers(phase() === "duty")]);
   if (el.dataset.key === key) return;
   el.dataset.key = key;
   el.innerHTML = yardHTML(s);
