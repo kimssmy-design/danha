@@ -595,7 +595,7 @@ function remaining() {
   const left = list.filter((q) => !done(q, me)),
     away = left.filter((q) => folded(q, me)).length;
   // "조금만"이면 오늘 할 일과 접어 둔 일을 나눠서 보여줘요
-  if (away) return "오늘 " + (left.length - away) + "개 · 접어 둔 일 " + away + "개";
+  if (away) return "오늘 " + (left.length - away) + "개 · 내일로 " + away + "개";
   return left.length ? "남은 " + left.length + "개" : "다 했어요 ✓";
 }
 // ── 방금 한 일: 목록에 없는 일을 했을 때 이름만 적으면 바로 완료로 기록 ──
@@ -646,8 +646,9 @@ function extras(other = "") {
 function pickLinks() {
   return (
     '<span class="pickBtns">' +
-    btn("🎒 가방 " + bagCount(), () => bag(), "link") +
-    btn("컨디션 " + ENERGY[energyOf(me).mode] + " ›", () => moodSettings(), "link") +
+    // 짧은 칩 두 개: 🎒 20 · 🌱 조금만 (모드 아이콘은 '오늘의 모드' 카드와 같아요)
+    btn("🎒 " + bagCount(), () => bag(), "pickChip") +
+    btn({ rest: "🛌", light: "🌱", normal: "⚔️" }[energyOf(me).mode] + " " + ENERGY[energyOf(me).mode], () => moodSettings(), "pickChip") +
     "</span>"
   );
 }
