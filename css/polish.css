@@ -336,14 +336,14 @@ body nav .item {
 }
 
 /* ── 현우 근무 주기 ── */
-/* art/hyunwoo.png: 세 칸 (0 근무복 · 1 잠 · 2 일상복) */
+/* art/hyunwoo.webp: 세 칸 (0 근무복 · 1 잠 · 2 일상복) */
 .hwFig {
   display: inline-block;
   flex: none;
   /* 한 칸의 가운데만 세로로 길게 잘라 보여줘요 */
   width: calc(var(--size) * 0.6);
   height: var(--size);
-  background: url(../art/hyunwoo.png) 8.33% 0 / auto 100% no-repeat;
+  background: url(../art/hyunwoo.webp) 8.33% 0 / auto 100% no-repeat;
   image-rendering: pixelated;
 }
 .hwFig.c1 { background-position: 50% 0; }
@@ -392,10 +392,10 @@ button.shiftLine {
 /* ── 현우 근무 중: 근무복 메인 그림 ──
    새 그림이 아직 없으면 뒤에 깔린 원래 그림이 그대로 보여요 */
 .garden.duty .panorama {
-  background-image: url(../art/spring_duty.png), url(../art/spring.png);
+  background-image: url(../art/spring_duty.webp), url(../art/spring.webp);
 }
 .garden.duty:not(.season0) .panorama {
-  background-image: url(../art/seasons_duty.png), url(../art/seasons.png);
+  background-image: url(../art/seasons_duty.webp), url(../art/seasons.webp);
 }
 
 /* 좁은 폰(갤럭시 S24 등 화면 폭 360px)에서도 집안일 아이콘을 보여줘요.
@@ -427,3 +427,14 @@ button.shiftLine {
 .pickOne p { margin: 4px 0; font-size: 14px; text-align: center; }
 .pickOne .other { display: block; margin: 6px auto 0; }
 button.listToggle { margin-top: 8px; }
+.pickOne .extras {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  justify-content: center;
+  margin-top: 8px;
+  padding-top: 6px;
+  border-top: 2px dashed #e0c27a;
+}
+.pickOne .extraChip { font-size: 12px; min-height: 32px; padding: 2px 8px; }

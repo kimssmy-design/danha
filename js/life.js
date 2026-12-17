@@ -58,7 +58,7 @@ export function fridge(draw) {
             );
       })
       .join("") ||
-      '<div class="pantry"><img src="art/basket.png" alt=""><strong>' +
+      '<div class="pantry"><img src="art/basket.webp" alt=""><strong>' +
         (shopping ? "장보기 목록이 비었어요" : "냉장고가 비었어요") +
         "</strong>" +
         btn(

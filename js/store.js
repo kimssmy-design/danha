@@ -71,6 +71,17 @@ export async function connect(register, draw, error) {
       error,
     );
 }
+// 가족 비밀번호로 이 기기를 등록해요 (Firebase 콘솔에 들어가지 않아도 돼요)
+// 보안 규칙이 secrets/family 문서의 비밀번호와 같을 때만 등록을 허락해요.
+export async function join(who, pin) {
+  try {
+    await F.setDoc(F.doc(db, "members", uid), { who, pin: String(pin).trim() });
+  } catch (e) {
+    if (e.code === "permission-denied")
+      throw Error("가족 비밀번호가 맞지 않아요. (또는 보안 규칙이 아직 바뀌지 않았어요)");
+    throw e;
+  }
+}
 // 화면 그리기에서 오류가 나면 조용히 멈추지 않고 알려줘요
 let shown = "";
 function safeDraw() {

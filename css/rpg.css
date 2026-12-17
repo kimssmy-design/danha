@@ -5,7 +5,7 @@
 }
 .estate {
   aspect-ratio: 2;
-  background: url(../art/houses.png) 0 0/200% 500%;
+  background: url(../art/houses.webp) 0 0/200% 500%;
   border-radius: 6px;
   image-rendering: pixelated;
   width: 100%;
@@ -44,7 +44,7 @@
 .goods {
   display: block;
   width: 100%;
-  background: url(../art/shop.png) no-repeat;
+  background: url(../art/shop.webp) no-repeat;
   mix-blend-mode: multiply;
   image-rendering: pixelated;
 }
@@ -115,14 +115,14 @@ dialog progress {
   left: 33%;
   width: 34%;
   height: 24%;
-  background: url(../art/spring.png) center/cover;
+  background: url(../art/spring.webp) center/cover;
   border: 4px ridge #9e5d36;
 }
-.room{background:url(../art/living.png) center/100% 100%;aspect-ratio:4/3;border:3px solid #61351d;image-rendering:pixelated}
-.room.otherRoom{background-image:url(../art/rooms.png);background-size:300% 300%;aspect-ratio:1}
+.room{background:url(../art/living.webp) center/100% 100%;aspect-ratio:4/3;border:3px solid #61351d;image-rendering:pixelated}
+.room.otherRoom{background-image:url(../art/rooms.webp);background-size:300% 300%;aspect-ratio:1}
 .room:before,.quiet .residents{display:none}
 .residents{position:absolute;inset:0;pointer-events:none}
-.sprite{display:block;background:url(../art/family.png) 0 0/500% 100%;aspect-ratio:0.6;image-rendering:pixelated}
+.sprite{display:block;background:url(../art/family.webp) 0 0/500% 100%;aspect-ratio:0.6;image-rendering:pixelated}
 .residents i{position:absolute;width:23%;bottom:25%;left:23%}
 .residents .s1{left:54%}
 .s1{background-position:25% 0}
@@ -133,8 +133,8 @@ dialog progress {
 .residents .s4{left:59%;bottom:12%;width:19%}
 .s4{background-position:100% 0}
 .avatar{width:86px;margin:4px auto}
-.treasure{background:url(../art/rewards.png) 11% 12%/285% 189%;width:120px;aspect-ratio:1;margin:auto;mix-blend-mode:multiply}
+.treasure{background:url(../art/rewards.webp) 11% 12%/285% 189%;width:120px;aspect-ratio:1;margin:auto;mix-blend-mode:multiply}
 .treasure.opened{background-position:88% 12%}
-.rline .woodsign,.goldplate{background:url(../art/rewards.png) 5% 91%/218% 418%;mix-blend-mode:multiply;color:#35180b;text-shadow:0 1px #ffdd9c;padding:18px 0;font-size:clamp(11px,3.6vw,16px)}
+.rline .woodsign,.goldplate{background:url(../art/rewards.webp) 5% 91%/218% 418%;mix-blend-mode:multiply;color:#35180b;text-shadow:0 1px #ffdd9c;padding:18px 0;font-size:clamp(11px,3.6vw,16px)}
 .rline .woodsign{min-width:64%}
-dialog button.goldplate{background:url(../art/rewards.png) 94% 90%/230% 453%;width:85%;display:block;margin:auto;border:none;box-shadow:none;color:#472508}
+dialog button.goldplate{background:url(../art/rewards.webp) 94% 90%/230% 453%;width:85%;display:block;margin:auto;border:none;box-shadow:none;color:#472508}

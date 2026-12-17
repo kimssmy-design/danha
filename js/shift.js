@@ -67,7 +67,7 @@ export function homeDays(monday) {
   return n;
 }
 
-// 그림: art/hyunwoo.png 세 칸 (근무복 · 잠 · 일상복)
+// 그림: art/hyunwoo.webp 세 칸 (근무복 · 잠 · 일상복)
 export function figure(size) {
   const p = phase() || "off";
   return (

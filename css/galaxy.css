@@ -51,11 +51,11 @@ main {
   inset: 0 auto 0 50%;
   transform: translateX(-50%);
   aspect-ratio: 3/1;
-  background: url(../art/spring.png) center/100% 100%;
+  background: url(../art/spring.webp) center/100% 100%;
 }
 .garden:not(.season0) .panorama {
   aspect-ratio: 9/1;
-  background-image: url(../art/seasons.png);
+  background-image: url(../art/seasons.webp);
   background-size: 100% 300%;
 }
 .season1 .panorama {
@@ -112,7 +112,7 @@ main {
   display: inline-block;
   height: var(--size);
   width: var(--size);
-  background: url(../art/spring.png) 34.8% 31% / 867% auto;
+  background: url(../art/spring.webp) 34.8% 31% / 867% auto;
   border: 2px solid #6d311e;
   border-radius: 50%;
   flex: none;
@@ -124,7 +124,7 @@ main {
   display: inline-block;
   width: var(--sz);
   height: var(--sz);
-  background: url(../art/icons.png) var(--x) var(--y) / 300% 300%;
+  background: url(../art/icons.webp) var(--x) var(--y) / 300% 300%;
   flex: none;
   vertical-align: middle;
 }

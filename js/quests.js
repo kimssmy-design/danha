@@ -531,6 +531,49 @@ function remaining() {
   if (away) return "오늘 " + (left.length - away) + "개 · 접어 둔 일 " + away + "개";
   return left.length ? "남은 " + left.length + "개" : "다 했어요 ✓";
 }
+// ── 방금 한 일: 목록에 없는 일을 했을 때 이름만 적으면 바로 완료로 기록 ──
+// (10 XP만 줘요. 용돈 포인트는 정해 둔 집안일에서만 받아요)
+function justDid() {
+  form(
+    "방금 한 일",
+    { title: "" },
+    [["title", "무엇을 했나요?", "text", "", 'maxlength="40" placeholder="예: 냉장고 정리" autofocus']],
+    async (v) => {
+      await save({
+        id: "extra_" + crypto.randomUUID(),
+        type: "done",
+        kind: "task",
+        extra: true,
+        title: v.title.trim(),
+        owner: me,
+        recorder: registered,
+        date: today(),
+        time: now(),
+        xp: 10,
+        coins: 0,
+        gems: 0,
+      });
+      sound();
+      toast("+10 XP · 기록했어요 ✓");
+    },
+    false,
+  );
+}
+function extras() {
+  const list = rows("done").filter((x) => x.extra && x.owner === me && x.date === today());
+  return (
+    '<div class="extras">' +
+    list
+      .map((x) =>
+        btn("✓ " + esc(x.title), async () => {
+          if (confirm("'" + x.title + "' 기록을 지울까요?")) await save(x, true);
+        }, "extraChip"),
+      )
+      .join("") +
+    btn("＋ 방금 한 일", justDid, "link") +
+    "</div>"
+  );
+}
 // 고양이 추천 하나 (이미 만든 퀘스트 줄을 그대로 써서 체크·시작·면제가 다 돼요)
 function pickBlock(draw) {
   const e = energyOf(me),
@@ -540,11 +583,11 @@ function pickBlock(draw) {
     btn("컨디션 " + ENERGY[e.mode] + " ›", () => moodSettings(), "link") +
     "</div>";
   if (e.mode === "rest")
-    return '<section class="pickOne">' + head + "<p>오늘은 쉬는 날이에요. 하고 싶은 게 있으면 목록에서 골라요.</p></section>";
+    return '<section class="pickOne">' + head + "<p>오늘은 쉬는 날이에요. 하고 싶은 게 있으면 목록에서 골라요.</p>" + extras() + "</section>";
   if (!q)
     return '<section class="pickOne done">' + head + "<p>" +
       (e.mode === "light" ? "오늘 정한 만큼 다 했어요! 🎉" : "지금 내 몫은 다 했어요! 🎉") +
-      "</p></section>";
+      "</p>" + extras() + "</section>";
   return (
     '<section class="pickOne">' +
     head +
@@ -557,6 +600,7 @@ function pickBlock(draw) {
       },
       "link other",
     ) +
+    extras() +
     "</section>"
   );
 }

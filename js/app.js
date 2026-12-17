@@ -9,7 +9,7 @@ import { form } from "./ui.js";
 import { soundMenu } from "./audio.js";
 import { scene, mount, portrait } from "./village.js";
 import { afterDraw } from "./mood.js";
-import { demo, connect, local, me } from "./store.js";
+import { demo, connect, local, me, join } from "./store.js";
 import { today, settle, names, shift } from "./game.js";
 import { $, btn, modal, esc } from "./ui.js";
 import { pix } from "./pixels.js";
@@ -88,7 +88,7 @@ function help() {
       (installed() || testing
         ? ""
         : btn("홈 화면에 설치", install, "wide primary")) +
-      "<details><summary>게임 규칙</summary><p>레벨이 오를수록 다음 레벨까지 XP가 조금씩 더 필요해요. 면제권은 주간 올클리어마다 1장(최대 2장). 두 사람 모두 주간 목표를 채우면 월요일에 서로의 소원 카드가 하나씩 뽑혀요. 못 채워도 깎이는 건 없어요. 캐릭터를 누르면 용돈 포인트를 확인·신청해요.</p><p>함께는 각자 체크하세요. 빨래는 세탁 → 건조 → 개기 순서예요. 가구는 보관함에서 골라 옮겨요.</p></details><details><summary>기록 · 저장 설정</summary><p>사진은 축소돼요. 원본은 따로 보관하세요.</p>" +
+      "<details><summary>게임 규칙</summary><p>레벨이 오를수록 다음 레벨까지 XP가 조금씩 더 필요해요. 면제권은 주간 올클리어마다 1장(최대 2장). 두 사람 모두 주간 목표를 채우면 월요일에 서로의 소원 카드가 하나씩 뽑혀요. 못 채워도 깎이는 건 없어요. 캐릭터를 누르면 용돈 포인트를 확인·신청해요.</p><p>함께는 한 사람만 체크해도 완료예요 (먼저 한 사람 20 XP, 상대 10 XP). 빨래는 세탁 → 건조 → 개기 순서예요. 가구는 보관함에서 골라 옮겨요.</p></details><details><summary>기록 · 저장 설정</summary><p>사진은 축소돼요. 원본은 따로 보관하세요.</p>" +
       (demo
         ? btn(names[1 - me] + (me ? "으로 전환" : "로 전환"), () => {
             $("dialog").close();
@@ -103,7 +103,8 @@ function help() {
               (v) => restore(v.file),
             ),
           )
-        : "") +
+        : // 가족 공유: 지금 불러온 모든 기록을 파일 하나로 내려받아요 (한 달에 한 번 추천)
+          btn("가족 기록 백업 받기", () => backup(data), "wide")) +
       (!shared && !testing ? '<p><a href="?shared">가족 공유로 이동</a></p>' : "") +
       (testing ? btn("테스트 도구", testMenu) : "") +
       '<p><a href="' +
@@ -226,12 +227,25 @@ function start() {
             main.textContent = "기기 확인 중…";
             connect(
               (uid) => {
+                // 새 기기: 가족 비밀번호만 넣으면 등록돼요
                 main.innerHTML =
                   "<h2>" +
                   names[p] +
-                  " 기기 등록</h2>Firebase 콘솔에서 members 컬렉션에 아래 ID로 문서를 만들고 who 필드를 숫자 " +
+                  ' 기기 등록</h2><p>가족 비밀번호를 넣어 주세요.</p><label>가족 비밀번호<input id="familyPin" type="password" autocomplete="off" maxlength="40"></label>' +
+                  btn(
+                    "연결하기",
+                    async () => {
+                      const pin = document.getElementById("familyPin").value;
+                      if (!pin.trim()) throw Error("가족 비밀번호를 넣어 주세요.");
+                      await join(p, pin);
+                      localStorage.danhaUser = p;
+                      location.reload();
+                    },
+                    "primary wide",
+                  ) +
+                  "<details><summary>비밀번호 없이 등록하기 (Firebase 콘솔)</summary><p>members 컬렉션에 아래 ID로 문서를 만들고 who 필드를 숫자 " +
                   p +
-                  "로 저장하세요.<p><code>" +
+                  "로 저장한 뒤 아래 버튼을 누르세요.</p><p><code>" +
                   esc(uid) +
                   "</code></p>" +
                   btn(
@@ -240,8 +254,8 @@ function start() {
                       localStorage.danhaUser = p;
                       location.reload();
                     },
-                    "primary",
-                  );
+                  ) +
+                  "</details>";
               },
               draw,
               fail,
