@@ -11,7 +11,7 @@ import {
   period,
   doneId,
 } from "./game.js";
-import { btn, modal, form, line, empty, esc } from "./ui.js";
+import { btn, modal, form, line, empty, esc, dialog } from "./ui.js";
 import { defaultStep } from "./start.js";
 import { away, onDay } from "./shift.js";
 export const levels = ["쉬움", "보통", "어려움", "특별"],
@@ -39,8 +39,27 @@ const daily = ["매일", "평일", "현우 집에 있는 날", "현우 비번날
 export const ruleLabel = (r) =>
   ({ "요청 금": "금요일 수령 확인", 주간: "매주 월요일 갱신" })[r] || r;
 const rule = (q) => q.rule || (q.freq ? "주간" : "매일");
+// 시각 대신 "일상 사건"에 묶기 (시각이 주는 압박을 줄여요)
+// [값, 화면 이름, 대략 시각(정렬·추천용)]
+export const ANCHORS = [
+  ["morning", "☀️ 아침 먹고", "08:30"],
+  ["dropoff", "🚸 등원 후", "10:00"],
+  ["lunch", "🍚 점심 먹고", "13:00"],
+  ["pickup", "🏠 하원 후", "17:00"],
+  ["dinner", "🍽 저녁 먹고", "19:30"],
+  ["sleep", "🌙 재우고", "21:30"],
+];
+const anchorOf = (q) => ANCHORS.find((a) => a[0] === q.anchor);
 export const slot = (q) =>
-  [0, 6].includes(day(today())) ? q.weekend || q.timeSlot : q.timeSlot;
+  anchorOf(q)?.[2] ||
+  ([0, 6].includes(day(today())) ? q.weekend || q.timeSlot : q.timeSlot);
+// 목록에 보이는 "언제": 일상 사건이 있으면 그 이름, 없으면 시각
+export const when = (q) => anchorOf(q)?.[1] || slot(q);
+// 시각 → 가장 가까운 일상 사건
+function toAnchor(t) {
+  if (!t || t === "-") return "";
+  return t < "09:30" ? "morning" : t < "12:00" ? "dropoff" : t < "15:30" ? "lunch" : t < "18:30" ? "pickup" : t < "21:00" ? "dinner" : "sleep";
+}
 export function due(q, d = today()) {
   const r = rule(q),
     wd = day(d),
@@ -116,7 +135,13 @@ export function editTask(
       ["who", "담당자", names],
       ["level", "난이도", levels],
       ["rule", "반복", list, rule(q)],
-      ["timeSlot", "기본 시각 (선택)", "time", q.timeSlot, "optional"],
+      [
+        "anchor",
+        "언제 할까요",
+        [["", "시각으로 정하기 (아래)"], ...ANCHORS.map((a) => [a[0], a[1]])],
+        q.anchor || "",
+      ],
+      ["timeSlot", "기본 시각 (선택 · 위에서 '시각으로'일 때만)", "time", q.timeSlot, "optional"],
       [
         "firstStep",
         "첫 걸음 (선택 · 30초면 되는 첫 동작)",
@@ -225,14 +250,23 @@ export function tools() {
             .map((q) =>
               line(
                 q.title,
-                [names[q.who], ruleLabel(rule(q)), levels[q.level], slot(q)]
+                [names[q.who], ruleLabel(rule(q)), levels[q.level], when(q)]
                   .filter(Boolean)
                   .join(" · "),
                 () => editTask(q),
               ),
             )
             .join("") +
-          btn("＋ 집안일 추가", () => editTask(), "primary"),
+          btn("＋ 집안일 추가", () => editTask(), "primary") +
+          // 시각이 정해진 일을 한 번에 일상 사건으로 (원래 시각은 남겨 둬서 되돌릴 수 있어요)
+          (list.some((q) => !q.anchor && q.timeSlot && q.timeSlot !== "-")
+            ? btn("⏰ 시각 → 일상 사건으로 한꺼번에 바꾸기", async () => {
+                if (!confirm("시각이 정해진 집안일을 가까운 일상 사건(아침 먹고, 하원 후 등)으로 바꿀까요?")) return;
+                for (const q of list)
+                  if (!q.anchor && toAnchor(q.timeSlot)) await save({ ...q, anchor: toAnchor(q.timeSlot) });
+                dialog.close();
+              }, "wide")
+            : ""),
       ),
     ) +
     btn("주간 목표 " + target(me) + "건 ›", settings) +

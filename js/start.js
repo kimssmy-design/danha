@@ -5,7 +5,7 @@
 import { actor as me, data, save } from "./store.js";
 import { today, shift, doneId } from "./game.js";
 import { now } from "./mode.js";
-import { form } from "./ui.js";
+import { form, modal } from "./ui.js";
 
 // 첫 걸음을 따로 적지 않은 집안일의 기본값 (위에서부터 먼저 맞는 것)
 const FIRST = [
@@ -40,16 +40,116 @@ export function toast(text, ms = 2600) {
 const startKey = (q) => "start_" + doneId(q, me);
 export const startRow = (q) =>
   data.find((x) => x.c === "items" && x.type === "start" && x.id === startKey(q));
-export async function startTask(q) {
+export async function startTask(q, onDone) {
+  if (!startRow(q))
+    await save({
+      id: startKey(q),
+      type: "start",
+      owner: me,
+      q: q.id,
+      date: today(),
+      time: now(),
+    });
+  openSheet(q, onDone);
+}
+
+// ── 5분만 탐험: 시작하면 아래에 타이머가 떠요 ──
+// 1분마다 계절 아이템을 하나씩 찾고, 5분을 채우면 💎. 5분에서 멈춰도 괜찮아요.
+// (무작위 뽑기가 아니라 정해진 순서라서, 더 하려고 조급해지지 않아요)
+const SEASON_ITEMS = [
+  ["🌸", "🍀", "🐞", "🌷"],
+  ["🐚", "🍉", "🦋", "🌻"],
+  ["🍁", "🌰", "🍄", "🍎"],
+  ["❄️", "🧣", "🍊", "⛄"],
+];
+function seasonItems() {
+  const m = new Date(now() + 9 * 3600000).getUTCMonth() + 1;
+  const s = m >= 3 && m <= 5 ? 0 : m >= 6 && m <= 8 ? 1 : m >= 9 && m <= 11 ? 2 : 3;
+  return [...SEASON_ITEMS[s], "💎"];
+}
+const findKey = (q) => "find_" + doneId(q, me);
+let sheet = null,
+  tick = 0;
+function closeSheet() {
+  clearInterval(tick);
+  sheet?.remove();
+  sheet = null;
+}
+async function keepFinds(q, n) {
+  if (!n) return;
+  const old = data.find((x) => x.c === "items" && x.id === findKey(q));
+  if (old && old.items.length >= n) return;
   await save({
-    id: startKey(q),
-    type: "start",
+    id: findKey(q),
+    type: "find",
     owner: me,
-    q: q.id,
+    title: q.title,
     date: today(),
     time: now(),
+    items: seasonItems().slice(0, n),
   });
-  toast("👣 " + firstStep(q) + " · 시작 시각을 기억해 둘게요", 3200);
+}
+function openSheet(q, onDone) {
+  closeSheet();
+  const begin = startRow(q)?.time || now(),
+    items = seasonItems(),
+    typical = usual(q);
+  sheet = document.createElement("div");
+  sheet.className = "focusSheet";
+  sheet.setAttribute("role", "dialog");
+  sheet.setAttribute("aria-label", "5분 탐험");
+  sheet.innerHTML =
+    '<b class="fsTitle"></b><small class="fsStep"></small><div class="fsTime" aria-live="polite"></div><div class="fsBar"><i></i></div><div class="fsBag"></div><div class="fsBtns"><button type="button" data-a="stop">그만할래</button><button type="button" class="primary" data-a="done">끝났어!</button></div>';
+  sheet.querySelector(".fsTitle").textContent = "🧭 " + q.title + " · 5분만 탐험";
+  sheet.querySelector(".fsStep").textContent = "👣 " + firstStep(q);
+  document.body.append(sheet);
+  const found = () => Math.min(5, Math.floor((now() - begin) / 60000));
+  const paint = () => {
+    const sec = Math.floor((now() - begin) / 1000),
+      left = 300 - sec,
+      n = found();
+    sheet.querySelector(".fsTime").textContent =
+      left > 0
+        ? "⏱ " + Math.floor(left / 60) + ":" + String(left % 60).padStart(2, "0") + " 남음" + (typical ? " · 평소 " + typical + "분" : "")
+        : "5분 탐험 완료! 💎 더 해도, 여기서 멈춰도 좋아요 (+" + Math.floor(-left / 60) + "분)";
+    sheet.querySelector(".fsBar i").style.width = Math.min(100, sec / 3) + "%";
+    sheet.querySelector(".fsBag").textContent =
+      items.map((x, i) => (i < n ? x : "·")).join(" ");
+  };
+  paint();
+  tick = setInterval(paint, 1000);
+  sheet.onclick = async (e) => {
+    const a = e.target.closest("button")?.dataset.a;
+    if (!a) return;
+    const n = found();
+    closeSheet();
+    await keepFinds(q, n);
+    if (a === "done") await onDone?.();
+    else toast(n ? "찾은 것: " + items.slice(0, n).join(" ") + " · 가방에 넣었어요" : "괜찮아요, 시작한 것만으로도 충분해요 🐾");
+  };
+}
+// 가방: 지금까지 찾은 아이템 모아 보기
+export function bagCount(p = me) {
+  return data
+    .filter((x) => x.c === "items" && x.type === "find" && x.owner === p)
+    .reduce((n, x) => n + x.items.length, 0);
+}
+export function bag(p = me) {
+  const count = {};
+  for (const x of data.filter((x) => x.c === "items" && x.type === "find" && x.owner === p))
+    for (const it of x.items) count[it] = (count[it] || 0) + 1;
+  const all = SEASON_ITEMS.flat().concat("💎");
+  modal(
+    "🎒 탐험 가방",
+    "<p><small>5분만 탐험하면 1분마다 하나씩 찾아요. 계절마다 찾는 게 달라요.</small></p>" +
+      '<div class="bagGrid">' +
+      all
+        .map((it) =>
+          '<span class="' + (count[it] ? "" : "none") + '">' + (count[it] ? it : "?") + "<small>" + (count[it] ? "×" + count[it] : "") + "</small></span>",
+        )
+        .join("") +
+      "</div>",
+  );
 }
 // 시작 후 1분~3시간 안에 끝냈을 때만 걸린 분으로 인정해요
 export function minutesFor(q) {

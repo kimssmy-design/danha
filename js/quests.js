@@ -5,6 +5,7 @@ import {
   pay,
   tools,
   slot,
+  when,
   ruleLabel,
 } from "./routines.js";
 import { now } from "./mode.js";
@@ -16,7 +17,7 @@ import { btn, modal, dialog, tag, form, empty, emptyAction, esc, line } from "./
 import { pix } from "./pixels.js";
 import { celebrate, onPropTap, status, energyOf, ENERGY, folded, settings as moodSettings } from "./mood.js";
 import { pickOne, skip } from "./pick.js";
-import { startRow, startTask, minutesFor, usual, avoided, splitTask, toast } from "./start.js";
+import { startRow, startTask, minutesFor, usual, avoided, splitTask, toast, bag, bagCount } from "./start.js";
 import { phase, PHASE, onDay, shiftLine, seedBaby } from "./shift.js";
 let filter = 0,
   open = false, // 집안일 전체 목록 펼침 여부 (기본은 접어 둬요)
@@ -394,7 +395,7 @@ function task(q) {
         // 목록에는 시각·반복 규칙만. 보상은 체크할 때 "+XP" 알림으로 보여줘요.
         // 난이도는 어려움·특별일 때만 ★로 표시
         [
-          q.type === "task" ? slot(q) : "",
+          q.type === "task" ? when(q) : "",
           q.type === "task" && q.freq ? ruleLabel(q.rule) : "",
           q.level >= 2 ? "★ " + levels[q.level] : "",
           !hit && folded(q, me) ? "내일로 접어 둠" : "",
@@ -407,8 +408,7 @@ function task(q) {
           .filter(Boolean)
           .map(esc)
           .join(" · ") +
-        // 마감이 지났고 내 몫이 남았으면 "지남" 표시
-        (!hit && late.has(q) ? ' · <span class="over">지남</span>' : "") +
+
 
         "</small>",
       () => quest(q.type, q),
@@ -418,8 +418,13 @@ function task(q) {
     // (자리가 좁아서 둘 중 하나만: 계속 밀리던 일이면 "나눌까"를 먼저)
     (!hit && mine && avoided(q)
       ? btn("✂<small>나눌까</small>", () => splitTask(q), "stepBtn")
-      : !hit && mine && q.type === "task" && !started
-        ? btn("👣<small>시작</small>", () => startTask(q), "stepBtn")
+      : !hit && mine && q.type === "task"
+        ? // 👣 시작 = 5분만 탐험 타이머 (이미 시작했으면 이어서 보기)
+          btn(
+            started ? "⏱<small>이어서</small>" : "👣<small>5분만</small>",
+            () => startTask(q, () => check(false)),
+            "stepBtn",
+          )
         : "") +
     (!hit && mine && stats(me).tickets
       ? btn("면제", () => confirm("보상 없이 면제할까요?") && check(true))
@@ -580,7 +585,10 @@ function pickBlock(draw) {
     q = e.mode === "rest" ? null : pickOne(me);
   const head =
     '<div class="pickHead"><b>🐾 지금 하나만</b>' +
+    '<span class="pickBtns">' +
+    btn("🎒 " + bagCount(), () => bag(), "link") +
     btn("컨디션 " + ENERGY[e.mode] + " ›", () => moodSettings(), "link") +
+    "</span>" +
     "</div>";
   if (e.mode === "rest")
     return '<section class="pickOne">' + head + "<p>오늘은 쉬는 날이에요. 하고 싶은 게 있으면 목록에서 골라요.</p>" + extras() + "</section>";

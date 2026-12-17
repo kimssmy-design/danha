@@ -109,6 +109,8 @@ function lastDay(q, d) {
 //  · 정기: 기간 마지막 날 저녁 8시
 export function deadline(q, d = today()) {
   if (q.freq) return at(lastDay(q, d), "20:00");
+  // 일상 사건에 묶은 일은 시각으로 재촉하지 않아요: 저녁 9시까지 여유 (재우고 하는 일은 밀리지 않아요)
+  if (q.anchor) return at(d, q.anchor === "sleep" ? "23:59" : "21:00");
   const s = slot(q);
   const t = s && s !== "-" ? at(d, s) + 3600000 : at(d, "20:00");
   // 현우 퇴근날: 오전엔 일하고 자는 중이라, 현우 일은 저녁 8시 전엔 밀리지 않아요

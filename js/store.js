@@ -134,8 +134,10 @@ export async function save(row, remove = false, create = false) {
     });
     return patch(c, id, v);
   }
-  return row.id && !["weeks", "claims"].includes(c) && !create
-    ? F.updateDoc(ref, v)
+  // 이름(id)을 정해서 저장할 때: 문서가 없으면 새로 만들고, 있으면 고쳐요.
+  // (예전엔 "고치기"만 해서, 처음 만드는 기록은 "No document to update" 오류가 났어요)
+  return row.id && !["weeks", "claims"].includes(c)
+    ? F.setDoc(ref, v, { merge: true })
     : F.setDoc(ref, v);
 }
 
