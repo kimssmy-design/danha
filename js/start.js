@@ -60,11 +60,25 @@ export async function startTask(q, onDone) {
 const seasonItems = () => seasonCodes();
 const findKey = (q) => "find_" + doneId(q, me);
 let sheet = null,
-  tick = 0;
+  tick = 0,
+  lock = null;
+// 탐험 중에는 화면이 꺼지지 않게 (지원하는 폰에서만, 창을 닫으면 풀려요)
+async function keepAwake() {
+  try {
+    if (sheet && document.visibilityState === "visible" && "wakeLock" in navigator)
+      lock = await navigator.wakeLock.request("screen");
+  } catch {}
+}
+// 앱을 잠깐 나갔다 오면 잠금이 풀려서 다시 걸어요
+document.addEventListener("visibilitychange", () => {
+  if (sheet && (!lock || lock.released)) keepAwake();
+});
 function closeSheet() {
   clearInterval(tick);
   sheet?.remove();
   sheet = null;
+  lock?.release?.().catch(() => {});
+  lock = null;
 }
 async function keepFinds(q, n) {
   if (!n) return;
@@ -92,10 +106,16 @@ function openSheet(q, onDone) {
   sheet.setAttribute("role", "dialog");
   sheet.setAttribute("aria-label", "5분 탐험");
   sheet.innerHTML =
-    '<b class="fsTitle"></b><small class="fsStep"></small><div class="fsTime" aria-live="polite"></div><div class="fsBar"><i></i></div><div class="fsBag"></div><div class="fsBtns"><button type="button" data-a="stop">그만할래</button><button type="button" class="primary" data-a="done">끝났어!</button></div>';
+    '<b class="fsTitle"></b><small class="fsStep"></small><div class="fsTime" aria-live="polite"></div><div class="fsBar"><i></i></div><div class="fsBag"></div>' +
+    '<div class="fsAsk" hidden><b>⏰ 아직 하고 있어요?</b><small>대답이 없으면 이 시각까지만 걸린 시간으로 셀게요.</small><div class="fsBtns"><button type="button" data-a="more">계속 할래</button><button type="button" class="primary" data-a="done">끝났어!</button></div></div>' +
+    '<div class="fsBtns fsMain"><button type="button" data-a="stop">그만할래</button><button type="button" class="primary" data-a="done">끝났어!</button></div>';
   sheet.querySelector(".fsTitle").textContent = "🧭 " + q.title + " · 5분만 탐험";
   sheet.querySelector(".fsStep").textContent = "👣 " + firstStep(q);
   document.body.append(sheet);
+  keepAwake();
+  // 다음에 "아직 하고 있어요?"를 물을 시각 (5분 → 그 뒤 10분마다)
+  let askAt = begin + 5 * 60000,
+    asked = 0;
   const found = () => Math.min(5, Math.floor((now() - begin) / 60000));
   const paint = () => {
     const sec = Math.floor((now() - begin) / 1000),
@@ -109,12 +129,30 @@ function openSheet(q, onDone) {
     sheet.querySelector(".fsBag").innerHTML = items
       .map((x, i) => (i < n ? itemIcon(x, 30) : '<i class="pxItem empty"></i>'))
       .join("");
+    if (!asked && now() >= askAt) {
+      asked = askAt;
+      sheet.querySelector(".fsAsk").hidden = false;
+      sheet.querySelector(".fsMain").hidden = true;
+      navigator.vibrate?.(80);
+    }
   };
   paint();
   tick = setInterval(paint, 1000);
   sheet.onclick = async (e) => {
     const a = e.target.closest("button")?.dataset.a;
     if (!a) return;
+    if (a === "more") {
+      askAt = now() + 10 * 60000;
+      asked = 0;
+      sheet.querySelector(".fsAsk").hidden = true;
+      sheet.querySelector(".fsMain").hidden = false;
+      return;
+    }
+    // 물어본 뒤 3분 넘게 대답이 없었으면, 물어본 시각까지만 걸린 시간으로 쳐요 (자리를 비운 시간은 빼요)
+    if (asked && now() - asked > 3 * 60000) {
+      const s = startRow(q);
+      if (s) await save({ ...s, end: asked });
+    }
     const n = found();
     closeSheet();
     await keepFinds(q, n);
@@ -131,7 +169,7 @@ export { bag };
 export function minutesFor(q) {
   const s = startRow(q);
   if (!s) return 0;
-  const m = (now() - s.time) / 60000;
+  const m = ((s.end || now()) - s.time) / 60000;
   return m >= 1 && m <= 180 ? Math.round(m) : 0;
 }
 // 최근 5번 기록의 가운데 값. 기록이 2번 이상일 때만 보여줘요.

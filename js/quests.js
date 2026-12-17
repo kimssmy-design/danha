@@ -20,6 +20,7 @@ import { pickOne, skip } from "./pick.js";
 import { startRow, startTask, minutesFor, usual, avoided, splitTask, toast, bag, bagCount } from "./start.js";
 import { danhaLook } from "./closet.js";
 import { phase, PHASE, onDay, shiftLine, seedBaby } from "./shift.js";
+import { dayTags } from "./week.js";
 let filter = 0,
   open = false, // 집안일 전체 목록 펼침 여부 (기본은 접어 둬요)
   redraw = () => {};
@@ -68,16 +69,15 @@ function chip(p) {
     "chip p" + p + (p === me ? " me" : ""),
   );
 }
-function rewards(p) {
+// 보상함: 레트로 게임의 "지갑" 화면
+//  맨 위 = 용돈 포인트(가장 크게) + 5만 원까지 게이지
+//  가운데 = 면제권 · 소원 쿠폰 (쿠폰 모양)
+//  아래 = 기록은 탭으로 나눠 4개씩만 (창이 길어지지 않게)
+const WISH_USE = (x, p) => "wishuse_" + x.id + "_" + p;
+function rewards(p, tab = 0) {
   const a = stats(p),
-    claim = pending(p);
-  const history = data
-    .filter(
-      (x) =>
-        (x.owner === p && ["claims", "weeks"].includes(x.c)) ||
-        (x.c === "items" && x.type === "wish"),
-    )
-    .sort((a, b) => b.time - a.time);
+    claim = pending(p),
+    mine = p === registered;
   const act = async (v) => {
     if (v.status === "대기") {
       const id =
@@ -91,91 +91,83 @@ function rewards(p) {
   };
   const card = (x = { type: "card", owner: registered }) =>
     form("내 소원 카드", x, [["title", "소원 (예: 아침 설거지 대신해 주기)"]], (v) => save(v));
+  const again = () => rewards(p, tab);
+  // ── 용돈 포인트 ──
+  const pts = a.coins,
+    goal = 1000,
+    pct = Math.min(100, Math.round((pts / goal) * 100)),
+    ready = Math.floor(pts / goal);
+  const payBtn = claim
+    ? mine
+      ? '<p class="rwNote">⏳ 상대 승인 대기 중</p>'
+      : '<div class="rwBtns">' +
+        btn("5만 원 지급 승인", () => {
+          if (stats(p).coins < 1000) throw Error("잔액 부족");
+          return act({ ...claim, status: "지급", coins: -1000, time: now(), date: today() });
+        }, "on") +
+        btn("거절", () => act({ ...claim, status: "거절" })) +
+        "</div>"
+    : mine && pts >= goal
+      ? btn("💸 5만 원으로 바꾸기", () =>
+          act({ c: "claims", owner: p, time: now(), status: "대기", date: today() }), "on rwPay")
+      : '<p class="rwNote">' + (goal - (pts % goal)).toLocaleString() + "P 더 모으면 5만 원 🎉</p>";
+  // ── 소원 쿠폰: 둘 다 주간 목표를 채운 주마다 한 장씩 ──
+  const wishes = rows("wish").sort((x, y) => y.time - x.time);
+  const coupon = wishes.find((x) => !rows("wishuse").some((u) => u.id === WISH_USE(x, p)));
+  const coupons = wishes.filter((x) => !rows("wishuse").some((u) => u.id === WISH_USE(x, p))).length;
+  const couponHTML = coupon
+    ? '<div class="rwCoupon"><b>🎫 소원 쿠폰' + (coupons > 1 ? " ×" + coupons : "") + "</b><span>" +
+      esc(coupon.wishes?.[p] || "원하는 소원 하나") +
+      "</span><small>" + esc(names[1 - p]) + "에게 쓰는 쿠폰 · " + esc(coupon.date.slice(5)) + " 주</small>" +
+      (mine
+        ? btn("사용했어요 ✓", async () => {
+            await save({ id: WISH_USE(coupon, p), type: "wishuse", owner: p, date: today(), time: now() });
+            again();
+          }, "rwUse")
+        : "") +
+      "</div>"
+    : '<div class="rwCoupon empty"><b>🎫 소원 쿠폰</b><small>두 사람 모두 주간 목표를 채우면 한 장씩 생겨요</small></div>';
+  // ── 아래 탭: 기록 4개씩 ──
+  const TABS = ["최근 완료", "용돈·소원", mine ? "내 소원 카드" : ""].filter(Boolean);
+  const listOf = [
+    () =>
+      rows("done")
+        .filter((v) => v.owner === p)
+        .sort((x, y) => y.time - x.time)
+        .slice(0, 4)
+        .map((v) => "<li><span>" + esc(v.date.slice(5)) + " " + esc(v.title || "퀘스트") + "</span><b>" + (v.skip ? "면제" : "+" + v.xp + "XP") + "</b></li>")
+        .join("") || "<li>아직 완료한 일이 없어요</li>",
+    () =>
+      data
+        .filter((x) => (x.owner === p && ["claims", "weeks"].includes(x.c)) || (x.c === "items" && x.type === "wish"))
+        .sort((x, y) => y.time - x.time)
+        .slice(0, 4)
+        .map((x) =>
+          "<li><span>" + esc(x.date.slice(5)) + " " +
+          (x.type === "wish" ? "🎫 소원: " + esc(x.wishes?.[p]) : x.c === "weeks" ? "(이전 규칙) " + esc(x.title) : "💸 5만 원 " + esc(x.status)) +
+          "</span></li>")
+        .join("") || "<li>아직 기록이 없어요</li>",
+    () =>
+      rows("card")
+        .filter((x) => x.owner === registered)
+        .slice(0, 3)
+        .map((x) => "<li>" + btn("🎫 " + esc(x.title), () => card(x), "plain") + "</li>")
+        .join("") + "<li>" + btn("＋ 소원 카드 추가", () => card(), "plain") + "</li>",
+  ];
   modal(
     names[p] + " · 보상함",
-    "<h3>" +
-      a.coins +
-      " 용돈 포인트</h3>1,000 포인트 = 50,000원<p>면제권 " +
-      a.tickets +
-      "장 (최대 2장) · 주간 올클리어 보너스로 1장씩</p>" +
-      (claim
-        ? p === registered
-          ? "상대 승인 대기 중"
-          : btn(
-              "5만 원 지급 승인",
-              () => {
-                if (stats(p).coins < 1000) throw Error("잔액 부족");
-                return act({
-                  ...claim,
-                  status: "지급",
-                  coins: -1000,
-                  time: now(),
-                  date: today(),
-                });
-              },
-              "on",
-            ) + btn("거절", () => act({ ...claim, status: "거절" }))
-        : p === registered
-          ? btn(
-              "용돈 교환 신청",
-              () => {
-                if (stats(p).coins < 1000)
-                  throw Error("1,000포인트부터 신청할 수 있어요");
-                return act({
-                  c: "claims",
-                  owner: p,
-                  time: now(),
-                  status: "대기",
-                  date: today(),
-                });
-              },
-              "on",
-            )
-          : "") +
-      "<details><summary>최근 완료 기록</summary>" +
-      (rows("done")
-        .filter((v) => v.owner === p)
-        .sort((a, b) => b.time - a.time)
-        .slice(0, 30)
-        .map(
-          (v) =>
-            "<p>" +
-            esc(v.date.slice(5)) +
-            " · " +
-            esc(v.title || "퀘스트") +
-            (v.recorder != null ? " · " + names[v.recorder] + " 기록" : "") +
-            " " +
-            (v.skip ? "면제" : "+" + v.xp + " XP") +
-            "</p>",
-        )
-        .join("") || empty("아직 완료한 일이 없어요")) +
-      "</details>" +
-      "<h3>용돈 · 소원 기록</h3>" +
-      history
-        .map(
-          (x) =>
-            "<p>" +
-            esc(x.date) +
-            " " +
-            (x.type === "wish"
-              ? "둘 다 목표 달성! 내 소원: " +
-                esc(x.wishes?.[p]) +
-                " · 들어줄 소원: " +
-                esc(x.wishes?.[1 - p])
-              : x.c === "weeks"
-                ? "(이전 규칙) 최대 50포인트 차감 / " + esc(x.title)
-                : "5만 원 " + esc(x.status)) +
-            "</p>",
-        )
-        .join("") +
-      (p === registered
-        ? "<h3>내 소원 카드</h3><p><small>두 사람 모두 주간 목표를 채우면, 월요일에 서로의 소원이 하나씩 뽑혀요.</small></p>" +
-          rows("card")
-            .filter((x) => x.owner === registered)
-            .map((x) => line(x.title, "수정", () => card(x)))
-            .join("") +
-          btn("+ 카드 추가", () => card())
-        : ""),
+    '<div class="rwBox">' +
+      '<div class="rwWallet"><small>용돈 포인트</small><b>💰 ' + pts.toLocaleString() + '<i>P</i></b>' +
+      '<div class="rwGauge"><i style="width:' + pct + '%"></i><span>' + (ready ? "5만 원 " + ready + "번 바꿀 수 있어요" : pts + " / 1,000P = 5만 원") + "</span></div>" +
+      payBtn +
+      "</div>" +
+      '<div class="rwRow"><div class="rwTicket"><b>🎟 면제권</b><span>' + "■".repeat(a.tickets) + "□".repeat(Math.max(0, 2 - a.tickets)) + "</span><small>" + a.tickets + " / 2장</small></div>" +
+      couponHTML +
+      "</div>" +
+      '<div class="rwTabs">' +
+      TABS.map((t, i) => btn(t, () => rewards(p, i), i === tab ? "on" : "")).join("") +
+      '</div><ul class="rwList">' + listOf[tab]() + "</ul>" +
+      "</div>",
   );
 }
 export function questJump(draw) {
@@ -243,6 +235,12 @@ function lastWish() {
         "</p>"
     : "";
 }
+// 육아 퀘스트를 오늘 하는지: 현우 일정 / 격일(어제 했으면 쉬어요)
+function babyDay(q) {
+  if (q.on === 4)
+    return !rows("done").some((x) => x.id.startsWith(q.id + "_" + shift(today(), -1)) && !x.skip);
+  return onDay(q.on);
+}
 export function quest(type, x) {
   if (type === "task") return editTask(x);
   x ??= { type, who: 3, freq: 0 };
@@ -256,7 +254,7 @@ export function quest(type, x) {
       [
         "on",
         "하는 날",
-        ["매일", "현우 집에 있는 날 (퇴근날·비번날)", "현우 비번날만", "현우 근무날만"],
+        ["매일", "현우 집에 있는 날 (퇴근날·비번날)", "현우 비번날만", "현우 근무날만", "격일 (한 날 다음 날은 쉬어요)"],
         x.on || 0,
       ],
     ],
@@ -597,7 +595,12 @@ function pickBlock(draw) {
   const e = energyOf(me),
     q = e.mode === "rest" ? null : pickOne(me);
   // 머리 글자 대신 작은 리본 표시만 (제목 줄과 겹치지 않게)
-  const head = '<span class="pickRibbon">🐾 지금 하나만</span>';
+  // 바쁜 날(현우 근무 · 선영 늦게 오는 날)은 리본에 작게 표시 → 하나만 해도 충분한 날
+  const tags = dayTags(today()).filter((t) => t[2] === "busy");
+  const head =
+    '<span class="pickRibbon">🐾 지금 하나만' +
+    (me === 0 && tags.length ? " · 바쁜 날 " + tags.map((t) => t[0]).join("") : "") +
+    "</span>";
   if (e.mode === "rest")
     return '<section class="pickOne">' + head + "<p>오늘은 쉬는 날이에요. 하고 싶은 게 있으면 목록에서 골라요.</p>" + extras() + "</section>";
   if (!q)
@@ -646,7 +649,7 @@ function listBody(type, draw) {
         const list = (
           type === "task"
             ? worklist()
-            : rows(type).filter((q) => done(q, 0) || done(q, 1) || onDay(q.on))
+            : rows(type).filter((q) => done(q, 0) || done(q, 1) || babyDay(q))
         ).filter(
           // "누구든" 퀘스트는 내 담당·함께 어느 쪽에서도 보여요
           (q) => q.freq === i && (!filter || q.who === 3 || q.who === (filter === 1 ? me : 2)),

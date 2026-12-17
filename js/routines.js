@@ -14,6 +14,7 @@ import {
 import { btn, modal, form, line, empty, esc, dialog } from "./ui.js";
 import { defaultStep } from "./start.js";
 import { away, onDay } from "./shift.js";
+import { weekView } from "./week.js";
 export const levels = ["쉬움", "보통", "어려움", "특별"],
   pay = [
     [5, 2],
@@ -24,7 +25,9 @@ export const levels = ["쉬움", "보통", "어려움", "특별"],
 const weekdays = [..."월화수목금토일"];
 const rules = [
   "매일",
+  "격일",
   "평일",
+  "여유 있는 날",
   "주간",
   ...weekdays.map((d) => "매주 " + d),
   "매달 첫 토",
@@ -35,9 +38,17 @@ const rules = [
   "현우 비번날",
 ];
 // 매일 갱신되는 반복 (나머지는 주간·정기)
-const daily = ["매일", "평일", "현우 집에 있는 날", "현우 비번날"];
+const daily = ["매일", "격일", "평일", "여유 있는 날", "현우 집에 있는 날", "현우 비번날"];
 export const ruleLabel = (r) =>
-  ({ "요청 금": "금요일 수령 확인", 주간: "매주 월요일 갱신" })[r] || r;
+  ({
+    "요청 금": "금요일 수령 확인",
+    주간: "1주일에 1회 (아무 요일)",
+    격일: "격일 (한 날 다음 날은 쉬어요)",
+    "여유 있는 날": "여유 있는 날 (일요일·현우 비번날)",
+  })[r] || r;
+// 그날 이 일을 한 기록이 있는지 (격일 계산용)
+const didOn = (q, d) =>
+  rows("done").some((x) => x.id.startsWith(q.id + "_" + d) && !x.skip);
 const rule = (q) => q.rule || (q.freq ? "주간" : "매일");
 // 시각 대신 "일상 사건"에 묶기 (시각이 주는 압박을 줄여요)
 // [값, 화면 이름, 대략 시각(정렬·추천용)]
@@ -67,6 +78,10 @@ export function due(q, d = today()) {
     month = +d.slice(5, 7);
   if ([0, 6].includes(wd) && q.weekend === "-") return false;
   if (r === "평일") return wd !== 0 && wd !== 6;
+  // 격일: 어제 했으면 오늘은 쉬고, 안 했으면 오늘 해요 (하루 밀려도 자연스럽게 이어져요)
+  if (r === "격일") return !didOn(q, shift(d, -1));
+  // 여유 있는 날: 일요일이거나 현우 비번날 (집안일을 몰아서 하기 좋은 날)
+  if (r === "여유 있는 날") return wd === 0 || onDay(2, d);
   if (r === "현우 집에 있는 날") return onDay(1, d);
   if (r === "현우 비번날") return onDay(2, d);
   if (r.startsWith("매주 "))
@@ -270,6 +285,7 @@ export function tools() {
       ),
     ) +
     btn("주간 목표 " + target(me) + "건 ›", settings) +
+    btn("📅 요일별 ›", weekView) +
     "</div>" +
     list
       .filter((x) => rule(x) === "요청 금")
