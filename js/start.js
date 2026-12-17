@@ -106,7 +106,7 @@ function openSheet(q, onDone) {
   sheet.setAttribute("role", "dialog");
   sheet.setAttribute("aria-label", "5분 탐험");
   sheet.innerHTML =
-    '<b class="fsTitle"></b><small class="fsStep"></small><div class="fsTime" aria-live="polite"></div><div class="fsBar"><i></i></div><div class="fsBag"></div>' +
+    '<b class="fsTitle"></b><small class="fsStep"></small><div class="fsTime" aria-live="polite"></div><div class="fsBar"><i></i></div><div class="fsBag"></div><small class="fsHint">1분마다 계절 아이템 1개 · 5분 완주하면 💎 가족 보석 +2</small>' +
     '<div class="fsAsk" hidden><b>⏰ 아직 하고 있어요?</b><small>대답이 없으면 이 시각까지만 걸린 시간으로 셀게요.</small><div class="fsBtns"><button type="button" data-a="more">계속 할래</button><button type="button" class="primary" data-a="done">끝났어!</button></div></div>' +
     '<div class="fsBtns fsMain"><button type="button" data-a="stop">그만할래</button><button type="button" class="primary" data-a="done">끝났어!</button></div>';
   sheet.querySelector(".fsTitle").textContent = "🧭 " + q.title + " · 5분만 탐험";

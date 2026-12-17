@@ -12,6 +12,15 @@ const kstMin = () => {
   const d = new Date(now() + 9 * 3600000);
   return d.getUTCHours() * 60 + d.getUTCMinutes();
 };
+// 요일이 정해진 정기 일(매주 토, 매달 첫 토, 분기 첫 일 …)은 그 요일에만 추천해요.
+// (마감이 지나 밀린 일이면 요일과 상관없이 추천)
+const kstDay = () => new Date(now() + 9 * 3600000).getUTCDay();
+function dayOK(q, late) {
+  const r = q.rule || "";
+  const w = /^(매주|매달 첫|분기 첫) (.)$/.exec(r)?.[2];
+  if (!w) return true;
+  return late.includes(q) || "일월화수목금토".indexOf(w) === kstDay();
+}
 const toMin = (s) => (s && s !== "-" ? +s.slice(0, 2) * 60 + +s.slice(3, 5) : 9999);
 
 // p가 지금 할 수 있는 일, 추천 순서대로
@@ -24,6 +33,7 @@ export function candidates(p, ignoreFold = false) {
         q.type === "task" &&
         (q.who === p || q.who === 2) &&
         !done(q, p) &&
+        dayOK(q, late) &&
         (ignoreFold || !folded(q, p)),
     )
     .map((q) => {

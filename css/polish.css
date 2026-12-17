@@ -921,3 +921,36 @@ button.nMore { margin-top: 6px; min-height: 36px; }
 .nNav { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; }
 .nNav button { min-height: 40px; padding: 0 4px; font-size: 14px; }
 .nNav button.off { visibility: hidden; }
+
+/* ── 가방 안내판 · 5분 탐험 안내 ── */
+.bagHow { display: flex; align-items: center; justify-content: space-between; gap: 2px; padding: 6px; background: #61361f; border-radius: 6px; color: #fff3d0; }
+.bagHow > div { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 1px; min-width: 0; text-align: center; }
+.bagHow i { font-style: normal; font-size: 22px; line-height: 26px; height: 26px; }
+.bagHow b { font-size: 13px; color: #ffd34d; white-space: nowrap; }
+.bagHow small { font-size: 11px; opacity: 0.85; white-space: nowrap; }
+.bagHow > span { font-size: 12px; color: #e0a83a; }
+.bagUse { margin: 6px 0; font-size: 12px; line-height: 1.5; }
+.focusSheet .fsHint { font-size: 12px; text-align: center; opacity: 0.8; }
+
+/* ── 오늘의 모드 (컨디션) : 게임 공지 ── */
+.eNotice { display: flex; flex-direction: column; gap: 8px; }
+.eSay { display: flex; align-items: center; gap: 8px; }
+.eSay .catFace { flex: none; width: 52px; height: 52px; }
+.eSay p { position: relative; flex: 1; margin: 0; padding: 8px 10px; background: #fff; border: 2px solid #61361f; border-radius: 8px; font-size: 15px; }
+.eSay p b { display: block; font-size: 12px; color: #a0522d; }
+.eModes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+button.eMode {
+  display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0;
+  padding: 10px 4px 8px; background: #fff7dc; border: 3px solid #c99a5b; border-radius: 8px;
+  box-shadow: inset 0 -4px 0 #e8cf9c;
+}
+button.eMode i { font-style: normal; font-size: 30px; line-height: 1.1; }
+button.eMode b { font-size: 16px; }
+button.eMode em { font-style: normal; font-size: 12px; padding: 0 6px; color: #fff; background: #a0522d; border-radius: 10px; white-space: nowrap; }
+button.eMode small { font-size: 11px; line-height: 1.3; opacity: 0.8; word-break: keep-all; }
+button.eMode.on { background: #fff1b8; border-color: #e0a83a; box-shadow: 0 0 0 3px #ffd34d, inset 0 -4px 0 #f0c95a; }
+button.eMode.on b:after { content: " ✓"; color: #5d7f2e; }
+.eFoot { margin: 0; font-size: 12px; text-align: center; opacity: 0.75; word-break: keep-all; }
+.eMore summary { font-size: 14px; cursor: pointer; }
+.eSay .catFace { display: block; background: url(../art/cats.webp) var(--x) var(--y) / 300% 200% no-repeat; image-rendering: pixelated; }
+body dialog .bagHow small { color: #fff3d0; opacity: 0.9; }

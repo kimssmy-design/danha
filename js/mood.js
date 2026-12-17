@@ -416,26 +416,41 @@ export function settings() {
       )
       .join("") +
     "</div>";
+  // 게임 공지처럼: 고양이가 묻고 → 세 가지 모드 카드 중 하나 고르기
+  const c = catDay(),
+    now = energyOf(p).mode;
+  const ASK = [
+    "오늘 컨디션은 어때, " + names[p] + "?",
+    names[p] + " 집사! 오늘 몇 개 할 거다옹?",
+  ];
+  const MODES = [
+    ["rest", "🛌", "쉬는 날", "재촉 OFF", "추천·밀림 알림을 멈춰요"],
+    ["light", "🌱", "조금만", "할 일 3개", "나머지는 내일로 접어요"],
+    ["normal", "⚔️", "보통", "평소대로", "오늘 할 일을 다 보여줘요"],
+  ];
   modal(
-    CATS[catDay()].name + " · " + names[p],
-    "<p>밀린 집안일이 있으면 고양이가 알려줘요. 밤 10시~오전 8시에는 조용해요.</p>" +
-      "<h3>오늘 컨디션</h3><div class=\"tabs seg\">" +
-      ["rest", "light", "normal"]
-        .map((m) =>
-          btn(
-            ENERGY[m],
-            async () => {
-              await setEnergy(m, p);
-              dialog.close();
-            },
-            energyOf(p).mode === m ? "on" : "",
-          ),
-        )
-        .join("") +
-      "</div><p><small>쉬기: 재촉하지 않아요 · 조금만: 지금 추천 3개만 오늘 할 일로, 나머지는 내일로 접어요</small></p>" +
-      "<p><small>기록 목표를 켜면 저녁에 말풍선 끝에 한 줄로만 살짝 알려줘요.</small></p>" +
+    "📜 오늘의 모드",
+    '<div class="eNotice">' +
+      '<div class="eSay">' + catSprite(c, now === "rest" ? "sad" : "happy") +
+      "<p><b>" + CATS[c].name + "</b>" + ASK[c] + "</p></div>" +
+      '<div class="eModes">' +
+      MODES.map(([m, icon, name, tag, desc]) =>
+        btn(
+          '<i>' + icon + "</i><b>" + name + "</b><em>" + tag + "</em><small>" + desc + "</small>",
+          async () => {
+            await setEnergy(m, p);
+            dialog.close();
+          },
+          "eMode" + (now === m ? " on" : ""),
+        ),
+      ).join("") +
+      "</div>" +
+      '<p class="eFoot">오늘만 적용돼요 · 내일은 다시 보통 · 밤 10시~오전 8시는 고양이도 조용해요</p>' +
+      "<details class=\"eMore\"><summary>🔔 기록 알림 설정</summary>" +
+      "<p><small>켜면 저녁에 말풍선 끝에 한 줄로만 살짝 알려줘요.</small></p>" +
       choice("ledger", "가계부 기록 목표", [[0, "끄기"], [3, "주 3회"], [5, "주 5회"], [7, "매일"]]) +
-      choice("diary", "단하 일기 목표", [[0, "끄기"], [3, "주 3회"], [7, "매일"]]),
+      choice("diary", "단하 일기 목표", [[0, "끄기"], [3, "주 3회"], [7, "매일"]]) +
+      "</details></div>",
   );
 }
 

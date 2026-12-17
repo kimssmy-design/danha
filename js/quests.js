@@ -631,7 +631,7 @@ function extras(other = "") {
 function pickLinks() {
   return (
     '<span class="pickBtns">' +
-    btn("🎒 " + bagCount(), () => bag(), "link") +
+    btn("🎒 가방 " + bagCount(), () => bag(), "link") +
     btn("컨디션 " + ENERGY[energyOf(me).mode] + " ›", () => moodSettings(), "link") +
     "</span>"
   );
