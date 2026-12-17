@@ -4,6 +4,7 @@ import { btn, modal, dialog } from "./ui.js";
 import { stats, rows, leveling, levelOf, villageXp, xpTo } from "./game.js";
 import { testing } from "./mode.js";
 import { decorOverlay, closet } from "./closet.js";
+import { pieces, findPiece, tier, picture, width, buy, cost } from "./furniture.js";
 const steps = [1, 5, 10, 15, 20, 30, 40, 50, 70, 100],
   rooms = "거실 주방 단하방 고양이방 서재 온실 다락방 별채 호숫가 농장".split(
     " ",
@@ -71,9 +72,13 @@ function inventory() {
       ),
     ),
     ...(state().stamp ? [60] : []),
+    // 거실 가구 (산 것만)
+    ...pieces.filter((p) => tier(state(), p)).map((p) => p.id),
   ];
 }
 const icon = (id) => {
+  const fp = findPiece(id);
+  if (fp) return picture(fp, tier(state(), fp));
   if (id >= 40) {
     const tier = (id - 40) % 5,
       group = Math.floor((id - 40) / 5);
@@ -147,6 +152,39 @@ export function village(i = stage()) {
         : ""),
   );
 }
+// 가구는 단계마다 방에서 차지하는 폭이 달라요
+const pieceW = (k) => {
+  const p = findPiece(k);
+  return p ? "width:" + width(p, tier(state(), p)) + "%;" : "";
+};
+// 상점 맨 위: 거실 가구 3칸 (첫 레벨부터 살 수 있어요)
+function livingShelf(r) {
+  const v = state(),
+    rev = v.revision;
+  return (
+    '<div class="livingShelf">' +
+    pieces
+      .map((p) => {
+        const n = tier(v, p);
+        return (
+          "<div>" + picture(p, Math.min(3, n + 1)) + "<b>" + p.name + "</b>" +
+          (n === 3
+            ? "<small>3단계 완성 ✓</small>"
+            : btn((n ? "강화 " : "구매 ") + gem + cost[n], async () => {
+                if (balance() < cost[n]) throw Error("보석이 부족해요");
+                await mutate((w) => {
+                  if (w.revision !== rev) throw Error("상점을 다시 열어 주세요");
+                  buy(w, p, n, balance());
+                });
+                shop(r);
+              }, "on")) +
+          "</div>"
+        );
+      })
+      .join("") +
+    "</div>"
+  );
+}
 function shop(r = 0) {
   const revision = state().revision,
     owned = state().owned || [],
@@ -156,7 +194,9 @@ function shop(r = 0) {
     locked = level() < unlock[r];
   modal(
     "마을 상점",
-    '<div class="market"><div class="rline">' +
+    '<div class="market">' +
+      livingShelf(r) +
+      '<div class="rline">' +
       btn("◀", () => shop((r + 7) % 8)) +
       '<b class="woodsign">' +
       shops[r] +
@@ -235,7 +275,7 @@ function decorate(room = 0, id = null) {
           (k) =>
             '<span data-piece="' +
             k +
-            '" style="left:' +
+            '" style="' + pieceW(k) + "left:" +
             layout[k].x +
             "%;top:" +
             layout[k].y +
@@ -247,7 +287,9 @@ function decorate(room = 0, id = null) {
       "</div><p>" +
       (id == null
         ? "가구를 골라 원하는 자리를 눌러 주세요"
-        : (goods[Math.floor(id / 5)] ||
+        : findPiece(id)
+          ? findPiece(id).name + " " + tier(v, findPiece(id)) + "단계 · 터치하거나 끌어 놓으세요"
+          : (goods[Math.floor(id / 5)] ||
             extras[Math.floor(id / 5) - 8] ||
             "출석 발자국") +
           " " +
@@ -303,7 +345,7 @@ function decorate(room = 0, id = null) {
       el.append(a);
     }
     a.style.cssText =
-      "left:" + x + "%;top:" + y + "%;outline:2px dashed green;z-index:3";
+      pieceW(id) + "left:" + x + "%;top:" + y + "%;outline:2px dashed green;z-index:3";
   }
   el.onpointerdown = (e) => {
     let piece = e.target.closest("[data-piece]");

@@ -858,3 +858,19 @@ button.listToggle { min-height: 36px; margin-top: 6px; font-size: 14px; }
 .wkBar b { position: relative; padding-left: 4px; font-size: 11px; line-height: 14px; }
 .wkTip { margin: 4px 0 0; font-size: 12px; line-height: 1.5; opacity: 0.9; }
 body dialog .rwWallet > small { color: #ffdf9d; opacity: 1; }
+
+/* ── 거실 가구 (트리 · 소파 · 피아노) ── */
+.livingShelf { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; margin: 0 0 8px; text-align: center; }
+.livingShelf > div {
+  display: grid; justify-items: center; align-content: end; gap: 3px;
+  padding: 6px 2px; background: #fff4d2; border: 2px solid #ab7035; border-radius: 6px; min-width: 0;
+}
+.livingShelf b { font-size: 13px; white-space: nowrap; }
+.livingShelf small { font-size: 12px; color: #5d7f2e; }
+.livingShelf .livingPic { width: 90%; height: 62px; object-fit: contain; image-rendering: pixelated; }
+.livingShelf button { width: 100%; min-height: 34px; padding: 0 2px; font-size: 13px; white-space: nowrap; }
+.room span:has(> .livingPic) { mix-blend-mode: normal; }
+.room .livingPic { display: block; width: 100%; pointer-events: none; image-rendering: pixelated; }
+.bag .livingPic { width: 100%; height: 44px; object-fit: contain; display: block; }
+/* 가구가 있는 방은 가족을 조금 작게 → 소파가 가려지지 않게 */
+.room:has(.livingPic) .residents { z-index: 2; transform: translateY(9%) scale(0.69); transform-origin: bottom; }
