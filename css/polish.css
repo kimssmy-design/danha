@@ -874,3 +874,50 @@ body dialog .rwWallet > small { color: #ffdf9d; opacity: 1; }
 .bag .livingPic { width: 100%; height: 44px; object-fit: contain; display: block; }
 /* 가구가 있는 방은 가족을 조금 작게 → 소파가 가려지지 않게 */
 .room:has(.livingPic) .residents { z-index: 2; transform: translateY(9%) scale(0.69); transform-origin: bottom; }
+
+/* ── 단하 · 육아 퀘스트: 체크 버튼 격자 ── */
+.bGrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 6px 0; }
+button.bTile {
+  display: grid; grid-template-rows: auto auto auto; justify-items: center; align-content: center; gap: 1px;
+  min-height: 74px; padding: 6px 3px 4px; min-width: 0;
+  background: #fff7dc; border: 2px solid #c99a5b; border-radius: 6px;
+  box-shadow: inset 0 -3px 0 #e8cf9c; text-align: center;
+}
+button.bTile:active { transform: translateY(2px); box-shadow: none; }
+button.bTile .bIcon { font-style: normal; font-size: 22px; line-height: 1.1; }
+button.bTile b { font-size: 13px; line-height: 1.2; width: 100%; word-break: keep-all; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+button.bTile small { font-size: 11px; min-height: 13px; opacity: 0.75; white-space: nowrap; }
+button.bTile.done { background: #e3f3cf; border-color: #7aa64a; box-shadow: inset 0 -3px 0 #bcdc95; }
+button.bTile.done .bIcon { color: #4f8a2a; }
+button.bTile.edit { border-style: dashed; }
+button.bTile.add { border-style: dashed; background: none; box-shadow: none; opacity: 0.85; }
+.bSub { margin: 8px 0 0; font-size: 12px; opacity: 0.75; }
+.babyTop button.link { min-height: 32px; padding: 0 4px; font-size: 13px; margin-left: auto; }
+
+/* ── 성장 일기: 사진 카드 격자 ── */
+.nHead { display: flex; align-items: center; gap: 6px; margin: 10px 0 6px; }
+.nHead h3 { margin: 0; }
+.nHead small { font-size: 12px; opacity: 0.7; }
+.nHead button { margin-left: auto; min-height: 36px; padding: 0 10px; font-size: 14px; }
+.nGrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
+button.nCard {
+  position: relative; aspect-ratio: 1; padding: 0; min-height: 0; overflow: hidden;
+  border: 2px solid #c99a5b; border-radius: 4px; background: #fff7dc;
+}
+button.nCard img { width: 100%; height: 100%; object-fit: cover; display: block; }
+button.nCard.text { display: flex; align-items: center; justify-content: center; background: #ffeef2; border-color: #d9708a; }
+button.nCard .nText { padding: 6px; font-size: 12px; line-height: 1.3; word-break: keep-all; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; }
+button.nCard .nDate {
+  position: absolute; left: 3px; bottom: 3px; padding: 0 4px;
+  font-style: normal; font-size: 11px; color: #fff; background: rgba(59, 36, 24, 0.75); border-radius: 2px;
+}
+button.nMore { margin-top: 6px; min-height: 36px; }
+/* 크게 보기 */
+.nView { display: flex; flex-direction: column; gap: 8px; }
+.nView img { width: 100%; max-height: 58vh; object-fit: contain; background: #3b2418; border: 3px solid #61361f; border-radius: 4px; }
+.nView .nNoPic { font-size: 48px; text-align: center; padding: 20px; background: #fff7dc; border-radius: 4px; }
+.nView p { margin: 0; font-size: 17px; line-height: 1.5; word-break: keep-all; }
+.nView small { font-size: 12px; opacity: 0.7; }
+.nNav { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; }
+.nNav button { min-height: 40px; padding: 0 4px; font-size: 14px; }
+.nNav button.off { visibility: hidden; }

@@ -290,7 +290,54 @@ function icon(q) {
     ? pix(hit[1], 34)
     : pix(q.type === "baby" ? 6 : 2, 32);
 }
-function task(q) {
+// ── 단하 · 육아 퀘스트: 누르면 바로 체크되는 버튼 격자 ──
+// 줄 맞춘 3칸(넓은 화면 4칸) 타일. 끝낸 타일은 초록 + 한 사람 이름.
+// 상대가 끝낸 타일을 누르면 ♥ 고마워를 보내요. 고치기·추가는 "관리" 안에서.
+let babyEdit = false;
+function babyTile(q) {
+  const { hit, check } = makeCheck(q),
+    other = hit && hit.owner !== me && [0, 1].includes(hit.owner) && !hit.skip,
+    sent = other && thanksOf(hit);
+  const tap = babyEdit
+    ? () => quest("baby", q)
+    : other
+      ? () => (sent ? save(sent, true) : save({ id: "thanks_" + hit.id, type: "thanks", from: me, to: hit.owner, title: q.title, time: now() }).then(() => toast("♥ " + names[hit.owner] + "에게 고마움을 전했어요")))
+      : () => check(false);
+  return btn(
+    '<i class="bIcon">' + (hit ? "✔" : babyEmoji(q.title)) + "</i>" +
+      "<b>" + esc(q.title) + "</b>" +
+      "<small>" +
+      (babyEdit ? "✎ 고치기" : hit ? (hit.skip ? "면제" : esc(names[hit.owner] || "") + (other ? (sent ? " ♥" : " ♡") : "")) : q.freq ? "이번 주" : "") +
+      "</small>",
+    tap,
+    "bTile" + (hit ? " done" : "") + (babyEdit ? " edit" : ""),
+  );
+}
+const BABY_EMOJI = [
+  [/양치/, "🪥"], [/목욕|씻/, "🛁"], [/머리 묶|묶/, "🎀"], [/머리|감/, "🧴"], [/밥|식사|간식|먹/, "🍚"],
+  [/책|독서|읽/, "📖"], [/재우|잠|낮잠/, "🌙"], [/등원/, "🎒"], [/하원/, "🏠"],
+  [/옷|입히/, "👗"], [/산책|놀이터|마트/, "🛒"], [/영상통화|전화/, "📱"],
+  [/약|병원/, "💊"], [/놀이|놀/, "🧸"],
+];
+const babyEmoji = (t) => BABY_EMOJI.find(([re]) => re.test(t))?.[1] || "⭐";
+function babyBoard() {
+  const all = rows("baby").filter((q) => done(q, 0) || done(q, 1) || babyDay(q)),
+    sort = (l) => l.sort((a, b) => (a.order ?? 100) - (b.order ?? 100)),
+    daily = sort(all.filter((q) => !q.freq)),
+    weekly = sort(all.filter((q) => q.freq)),
+    n = rows("done").filter((x) => x.kind === "baby" && x.date === today() && !x.skip).length;
+  return (
+    '<div class="babyTop"><p class="babyTotal">오늘 돌봄 <b>' + daily.filter((q) => done(q, 0) || done(q, 1)).length + "/" + daily.length + "</b>" + (n ? " ✓" : "") + "</p>" +
+    btn(babyEdit ? "완료" : "✎ 관리", () => { babyEdit = !babyEdit; redraw?.(); }, "link") +
+    danhaLook() +
+    "</div>" +
+    '<div class="bGrid">' + daily.map(babyTile).join("") +
+    (babyEdit ? btn('<i class="bIcon">＋</i><b>추가</b><small>&nbsp;</small>', () => quest("baby"), "bTile add") : "") +
+    "</div>" +
+    (weekly.length ? '<p class="bSub">이번 주</p><div class="bGrid">' + weekly.map(babyTile).join("") + "</div>" : "")
+  );
+}
+function makeCheck(q) {
   const hit = done(q, me),
     mine = q.who === me || q.who >= 2,
     monthly = /매달|분기/.test(q.rule),
@@ -375,6 +422,10 @@ function task(q) {
       setTimeout(() => fx.remove(), 1600);
     }
   }
+  return { hit, mine, started, typical, check };
+}
+function task(q) {
+  const { hit, mine, started, typical, check } = makeCheck(q);
   return (
     '<div class="task ' +
     (hit ? "mint" : "") +
@@ -504,18 +555,13 @@ export function tasks(type, draw) {
     (type === "task"
       ? '<div class="qBoard"><h2>집안일 퀘스트</h2>' + pickLinks() + "</div>"
       : "<h2>" + (type === "baby" ? "단하 · 육아" : "집안일") + " 퀘스트</h2>") +
-    // 단하 탭은 사람별 숫자 대신 가족 합계만
-    (type === "baby"
-      ? '<div class="babyTop"><p class="babyTotal">오늘 단하 돌봄 <b>' +
-        rows("done").filter((x) => x.kind === "baby" && x.date === today() && !x.skip).length +
-        "개</b> ✓</p>" +
-        // 지금 입은 드레스의 단하 · 누르면 옷장
-        danhaLook() +
-        "</div>"
-      : "") +
+    // 단하 탭: 체크 버튼 격자 (사람별 숫자 대신 가족 합계만)
+    (type === "baby" ? babyBoard() + "</div>" : "") +
     // 집안일: "지금 하나만" 추천 + 전체 목록은 접어 둬요
     (type === "task" ? pickBlock(draw) : "") +
-    (type === "task" && !open
+    (type === "baby"
+      ? ""
+      : type === "task" && !open
       ? shiftLine(draw) +
         btn(
           "▼ 전체 목록 · " + remaining(),

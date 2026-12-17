@@ -146,7 +146,7 @@ function draw() {
         tasks("baby", draw) +
         "</div>" +
         "<div>" +
-        notes() +
+        notes(draw) +
         "</div></div>",
     ][tab]();
   main.dataset.page = tab;
@@ -173,7 +173,7 @@ function draw() {
       ][tab],
       "primary",
     ) +
-    (tab === 4 ? btn("＋ 일기", () => diary(), "primary") : "") +
+    (tab === 4 ? btn("📷 오늘 단하", () => diary(), "primary") : "") +
     "</div><nav>" +
     tabs
       .map((s, i) =>
