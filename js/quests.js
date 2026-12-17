@@ -501,9 +501,11 @@ export function tasks(type, draw) {
     );
   }
   return (
-    '<div class="questList"><h2>' +
-    (type === "baby" ? "단하 · 육아" : "집안일") +
-    " 퀘스트</h2>" +
+    '<div class="questList">' +
+    // 집안일: 제목 줄 하나에 가방·컨디션까지 (레트로 게임의 퀘스트 보드 머리)
+    (type === "task"
+      ? '<div class="qBoard"><h2>집안일 퀘스트</h2>' + pickLinks() + "</div>"
+      : "<h2>" + (type === "baby" ? "단하 · 육아" : "집안일") + " 퀘스트</h2>") +
     // 단하 탭은 사람별 숫자 대신 가족 합계만
     (type === "baby"
       ? '<div class="babyTop"><p class="babyTotal">오늘 단하 돌봄 <b>' +
@@ -516,10 +518,9 @@ export function tasks(type, draw) {
     // 집안일: "지금 하나만" 추천 + 전체 목록은 접어 둬요
     (type === "task" ? pickBlock(draw) : "") +
     (type === "task" && !open
-      ? tools() +
-        shiftLine(draw) +
+      ? shiftLine(draw) +
         btn(
-          "전체 목록 보기 · " + remaining() + " ▾",
+          "▼ 전체 목록 · " + remaining(),
           () => {
             open = true;
             draw();
@@ -582,17 +583,21 @@ function extras(other = "") {
     "</div>"
   );
 }
+// 제목 줄 오른쪽: 탐험 가방 · 오늘 컨디션
+function pickLinks() {
+  return (
+    '<span class="pickBtns">' +
+    btn("🎒 " + bagCount(), () => bag(), "link") +
+    btn("컨디션 " + ENERGY[energyOf(me).mode] + " ›", () => moodSettings(), "link") +
+    "</span>"
+  );
+}
 // 고양이 추천 하나 (이미 만든 퀘스트 줄을 그대로 써서 체크·시작·면제가 다 돼요)
 function pickBlock(draw) {
   const e = energyOf(me),
     q = e.mode === "rest" ? null : pickOne(me);
-  const head =
-    '<div class="pickHead"><b>🐾 지금 하나만</b>' +
-    '<span class="pickBtns">' +
-    btn("🎒 " + bagCount(), () => bag(), "link") +
-    btn("컨디션 " + ENERGY[e.mode] + " ›", () => moodSettings(), "link") +
-    "</span>" +
-    "</div>";
+  // 머리 글자 대신 작은 리본 표시만 (제목 줄과 겹치지 않게)
+  const head = '<span class="pickRibbon">🐾 지금 하나만</span>';
   if (e.mode === "rest")
     return '<section class="pickOne">' + head + "<p>오늘은 쉬는 날이에요. 하고 싶은 게 있으면 목록에서 골라요.</p>" + extras() + "</section>";
   if (!q)
@@ -665,7 +670,7 @@ function listBody(type, draw) {
       .join("") +
     (type === "task"
       ? btn(
-          "목록 접기 ▴",
+          "▲ 목록 접기",
           () => {
             open = false;
             filter = 0;

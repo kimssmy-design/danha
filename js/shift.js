@@ -81,7 +81,7 @@ export function shiftLine(draw) {
   if (!p) return "";
   const [icon, text] = PHASE[p];
   return btn(
-    figure(60) +
+    figure(34) +
       "<span><b>현우 · " + icon + " " + text + "</b><small>" +
       (p === "duty"
         ? "현우 집안일은 쉬어요 · 단하랑 영상통화"

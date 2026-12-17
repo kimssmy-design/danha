@@ -728,3 +728,63 @@ button.gAct[disabled] { opacity: 0.7; font-size: 14px; }
   transform: none;
   object-fit: contain;
 }
+
+/* ── 집안일 퀘스트 보드: S24에서도 한눈에 (레트로 게임 퀘스트 창처럼 촘촘하게) ── */
+/* 제목 줄 = 나무 명판 + 오른쪽 가방·컨디션 */
+.qBoard {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin: 10px 0 6px;
+  padding: 4px 6px 4px 10px;
+  background: #61361f;
+  border-radius: 4px;
+  box-shadow: inset 0 -3px 0 #3b2418, 0 2px 0 #e0a83a;
+}
+body main .questList .qBoard h2 {
+  margin: 0;
+  font-size: 17px;
+  color: #fff3d0;
+  text-align: left;
+  white-space: nowrap;
+}
+body main .questList .qBoard h2:before { content: "📜"; margin: 0 6px 0 0; color: inherit; }
+body main .questList .qBoard h2:after { content: none; }
+.qBoard .pickBtns { display: flex; gap: 10px; min-width: 0; }
+.qBoard .pickBtns button.link {
+  min-height: 32px;
+  padding: 0 2px;
+  font-size: 13px;
+  white-space: nowrap;
+  color: #ffdf9d;
+  background: none;
+  border: 0;
+  box-shadow: none;
+}
+/* 추천 칸: 머리 줄 대신 작은 리본 */
+.pickOne { position: relative; padding-top: 14px; }
+.pickRibbon {
+  position: absolute;
+  top: -9px;
+  left: 10px;
+  padding: 1px 8px;
+  font-size: 12px;
+  color: #61361f;
+  background: #ffd34d;
+  border: 2px solid #61361f;
+  border-radius: 3px;
+}
+/* 추천된 일: 버튼을 한 줄짜리 작은 버튼으로 */
+.pickOne .task { min-height: 0; padding-block: 4px; }
+.pickOne .task > button.stepBtn { flex-direction: row; gap: 2px; white-space: nowrap; }
+.pickOne .task > button:not(.check):not(.plain) { min-height: 36px; }
+.pickOne .extras { margin-top: 2px; padding-top: 2px; }
+.pickOne .extras button.link { min-height: 30px; }
+/* 현우 근무 줄: 한 줄로 납작하게 */
+button.shiftLine { min-height: 40px; margin: 6px 0 0; padding: 2px 10px 2px 4px; gap: 6px; }
+.shiftLine span { flex-direction: row; align-items: baseline; gap: 6px; min-width: 0; overflow: hidden; }
+.shiftLine b { font-size: 13px; white-space: nowrap; }
+.shiftLine small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+/* 전체 목록 펼치기: 얇은 띠 */
+button.listToggle { min-height: 36px; margin-top: 6px; font-size: 14px; }
