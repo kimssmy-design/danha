@@ -5,7 +5,8 @@
 import { actor as me, data, save } from "./store.js";
 import { today, shift, doneId } from "./game.js";
 import { now } from "./mode.js";
-import { form, modal } from "./ui.js";
+import { form } from "./ui.js";
+import { seasonCodes, itemIcon, found, bag } from "./closet.js";
 
 // 첫 걸음을 따로 적지 않은 집안일의 기본값 (위에서부터 먼저 맞는 것)
 const FIRST = [
@@ -54,19 +55,9 @@ export async function startTask(q, onDone) {
 }
 
 // ── 5분만 탐험: 시작하면 아래에 타이머가 떠요 ──
-// 1분마다 계절 아이템을 하나씩 찾고, 5분을 채우면 💎. 5분에서 멈춰도 괜찮아요.
+// 1분마다 계절 아이템을 하나씩 찾고, 5분을 채우면 계절 보석(+가족 보석 2). 5분에서 멈춰도 괜찮아요.
 // (무작위 뽑기가 아니라 정해진 순서라서, 더 하려고 조급해지지 않아요)
-const SEASON_ITEMS = [
-  ["🌸", "🍀", "🐞", "🌷"],
-  ["🐚", "🍉", "🦋", "🌻"],
-  ["🍁", "🌰", "🍄", "🍎"],
-  ["❄️", "🧣", "🍊", "⛄"],
-];
-function seasonItems() {
-  const m = new Date(now() + 9 * 3600000).getUTCMonth() + 1;
-  const s = m >= 3 && m <= 5 ? 0 : m >= 6 && m <= 8 ? 1 : m >= 9 && m <= 11 ? 2 : 3;
-  return [...SEASON_ITEMS[s], "💎"];
-}
+const seasonItems = () => seasonCodes();
 const findKey = (q) => "find_" + doneId(q, me);
 let sheet = null,
   tick = 0;
@@ -87,6 +78,8 @@ async function keepFinds(q, n) {
     date: today(),
     time: now(),
     items: seasonItems().slice(0, n),
+    // 5분을 다 채우면 가족 보석 2개 (옷장·상점에서 써요)
+    gems: n >= 5 ? 2 : 0,
   });
 }
 function openSheet(q, onDone) {
@@ -111,10 +104,11 @@ function openSheet(q, onDone) {
     sheet.querySelector(".fsTime").textContent =
       left > 0
         ? "⏱ " + Math.floor(left / 60) + ":" + String(left % 60).padStart(2, "0") + " 남음" + (typical ? " · 평소 " + typical + "분" : "")
-        : "5분 탐험 완료! 💎 더 해도, 여기서 멈춰도 좋아요 (+" + Math.floor(-left / 60) + "분)";
+        : "5분 탐험 완료! 보석 +2 · 더 해도, 여기서 멈춰도 좋아요 (+" + Math.floor(-left / 60) + "분)";
     sheet.querySelector(".fsBar i").style.width = Math.min(100, sec / 3) + "%";
-    sheet.querySelector(".fsBag").textContent =
-      items.map((x, i) => (i < n ? x : "·")).join(" ");
+    sheet.querySelector(".fsBag").innerHTML = items
+      .map((x, i) => (i < n ? itemIcon(x, 30) : '<i class="pxItem empty"></i>'))
+      .join("");
   };
   paint();
   tick = setInterval(paint, 1000);
@@ -125,32 +119,14 @@ function openSheet(q, onDone) {
     closeSheet();
     await keepFinds(q, n);
     if (a === "done") await onDone?.();
-    else toast(n ? "찾은 것: " + items.slice(0, n).join(" ") + " · 가방에 넣었어요" : "괜찮아요, 시작한 것만으로도 충분해요 🐾");
+    else toast(n ? "찾은 것 " + n + "개 · 가방에 넣었어요 🎒" : "괜찮아요, 시작한 것만으로도 충분해요 🐾");
   };
 }
-// 가방: 지금까지 찾은 아이템 모아 보기
+// 가방 개수 (가방 화면은 closet.js)
 export function bagCount(p = me) {
-  return data
-    .filter((x) => x.c === "items" && x.type === "find" && x.owner === p)
-    .reduce((n, x) => n + x.items.length, 0);
+  return Object.values(found(p)).reduce((n, k) => n + k, 0);
 }
-export function bag(p = me) {
-  const count = {};
-  for (const x of data.filter((x) => x.c === "items" && x.type === "find" && x.owner === p))
-    for (const it of x.items) count[it] = (count[it] || 0) + 1;
-  const all = SEASON_ITEMS.flat().concat("💎");
-  modal(
-    "🎒 탐험 가방",
-    "<p><small>5분만 탐험하면 1분마다 하나씩 찾아요. 계절마다 찾는 게 달라요.</small></p>" +
-      '<div class="bagGrid">' +
-      all
-        .map((it) =>
-          '<span class="' + (count[it] ? "" : "none") + '">' + (count[it] ? it : "?") + "<small>" + (count[it] ? "×" + count[it] : "") + "</small></span>",
-        )
-        .join("") +
-      "</div>",
-  );
-}
+export { bag };
 // 시작 후 1분~3시간 안에 끝냈을 때만 걸린 분으로 인정해요
 export function minutesFor(q) {
   const s = startRow(q);

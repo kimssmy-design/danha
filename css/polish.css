@@ -510,3 +510,72 @@ body .rpg .rline button { min-height: 36px; padding: 4px 6px; font-size: 14px; }
 @media (min-width: 600px) {
   body .rpg .homelink { grid-template-columns: 34% 1fr; }
 }
+
+/* ── 탐험 아이템 · 계절 장식 · 옷장 ── */
+.pxItem, .pxDecor, .pxFig {
+  display: inline-block;
+  width: var(--sz);
+  height: var(--sz);
+  background-repeat: no-repeat;
+  image-rendering: auto;
+  flex: none;
+}
+.pxItem { background-image: url(../art/items.webp); background-size: 500% 400%; }
+.pxItem.empty { --sz: 30px; background: none; border: 2px dashed #e0c27a; border-radius: 50%; }
+.pxDecor { background-image: url(../art/decor.webp); background-size: 200% 200%; }
+.face2 { background-position: 46.6% 45%; }
+.estate { position: relative; }
+.yardDecor { position: absolute; left: 4%; bottom: 4%; line-height: 0; pointer-events: none; }
+.focusSheet .fsBag { display: flex; justify-content: center; gap: 8px; letter-spacing: 0; }
+.bagRow { display: flex; align-items: center; gap: 4px; padding: 4px; margin: 4px 0; border: 2px solid #e0c27a; border-radius: 6px; background: #fffaf0; }
+.bagRow.now { border-color: #e0a83a; background: #fff4cf; }
+.bagRow > b { width: 34px; font-size: 13px; flex: none; }
+.bagRow span { display: flex; flex-direction: column; align-items: center; flex: 1; min-width: 0; }
+.bagRow span small { font-size: 11px; min-height: 13px; }
+.bagRow span.none .pxItem, .bagRow span.none .pxDecor { filter: grayscale(1); opacity: 0.35; }
+.bagRow .decorSlot { border-left: 2px dashed #e0c27a; }
+.photoZone {
+  display: flex;
+  justify-content: center;
+  align-items: flex-end;
+  gap: 6px;
+  padding: 8px 4px 4px;
+  border-radius: 6px;
+  background: linear-gradient(#fff4cf, #f3e6c4);
+  border: 2px solid #e0c27a;
+}
+.photoZone span { display: flex; flex-direction: column; align-items: center; }
+.photoZone small { font-size: 12px; }
+.closetGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 6px; }
+.closetCard {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 6px 4px;
+  border: 2px solid #e0c27a;
+  border-radius: 6px;
+  background: #fffaf0;
+  text-align: center;
+}
+.closetCard.on { border-color: #729447; background: #eef6df; }
+.closetCard .figs { display: flex; align-items: flex-end; justify-content: center; min-height: 64px; }
+.closetCard b { font-size: 14px; }
+.closetCard small { font-size: 12px; }
+.closetCard button { min-height: 36px; padding: 2px 10px; font-size: 13px; }
+.closetWallet { text-align: right; margin: 4px 0; font-size: 14px; }
+.babyTop { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.babyTop .babyTotal { margin: 0; }
+button.danhaLook {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 44px;
+  padding: 0 8px 0 2px;
+  font-size: 13px;
+}
+button.danhaLook .pxFig { --sz: 40px; }
+.closetCard.full { grid-column: 1 / -1; }
+
+.closetCard .figs .pxFig + .pxFig { margin-left: -16px; }
+.photoZone .pxFig { margin: -10px -8px 0; }

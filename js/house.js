@@ -3,6 +3,7 @@ import { villageData as state, mutate } from "./store.js";
 import { btn, modal, dialog } from "./ui.js";
 import { stats, rows, leveling, levelOf, villageXp, xpTo } from "./game.js";
 import { testing } from "./mode.js";
+import { decorOverlay, closet } from "./closet.js";
 const steps = [1, 5, 10, 15, 20, 30, 40, 50, 70, 100],
   rooms = "거실 주방 단하방 고양이방 서재 온실 다락방 별채 호숫가 농장".split(
     " ",
@@ -33,6 +34,8 @@ export const balance = () =>
   rows("done").reduce((n, x) => n + (x.gems || 0), 0) +
   rows("bonus").reduce((n, x) => n + x.gems, 0) +
   rows("wish").reduce((n, x) => n + (x.gems || 0), 0) +
+  // 5분 탐험을 끝까지 채우면 받는 보석
+  rows("find").reduce((n, x) => n + (x.gems || 0), 0) +
   [0, 1].reduce((n, p) => n + 20 * Math.floor(levelOf(p).level / 5), 0) -
   (state().spent || 0);
 export function expansion() {
@@ -46,7 +49,10 @@ export function house(i = stage()) {
     (i % 2) * 100 +
     "% " +
     Math.floor(i / 2) * 25 +
-    '%"></div>'
+    '%">' +
+    // 탐험 아이템을 다 모은 계절 장식 (마당 왼쪽 아래)
+    decorOverlay() +
+    "</div>"
   );
 }
 const extras = ["기념 액자", "축제 드레스", "별빛 장식", "왕실 장식"];
@@ -125,6 +131,7 @@ export function village(i = stage()) {
       progress() +
       '"></progress><div class="rline">' +
       btn("마을 상점", () => shop()) +
+      btn("👗 옷장", () => closet()) +
       btn("집 꾸미기", () => decorate(), "primary") +
       "</div>" +
       (testing

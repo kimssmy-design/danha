@@ -18,6 +18,7 @@ import { pix } from "./pixels.js";
 import { celebrate, onPropTap, status, energyOf, ENERGY, folded, settings as moodSettings } from "./mood.js";
 import { pickOne, skip } from "./pick.js";
 import { startRow, startTask, minutesFor, usual, avoided, splitTask, toast, bag, bagCount } from "./start.js";
+import { danhaLook } from "./closet.js";
 import { phase, PHASE, onDay, shiftLine, seedBaby } from "./shift.js";
 let filter = 0,
   open = false, // 집안일 전체 목록 펼침 여부 (기본은 접어 둬요)
@@ -505,9 +506,12 @@ export function tasks(type, draw) {
     " 퀘스트</h2>" +
     // 단하 탭은 사람별 숫자 대신 가족 합계만
     (type === "baby"
-      ? '<p class="babyTotal">오늘 단하 돌봄 <b>' +
+      ? '<div class="babyTop"><p class="babyTotal">오늘 단하 돌봄 <b>' +
         rows("done").filter((x) => x.kind === "baby" && x.date === today() && !x.skip).length +
-        "개</b> ✓</p>"
+        "개</b> ✓</p>" +
+        // 지금 입은 드레스의 단하 · 누르면 옷장
+        danhaLook() +
+        "</div>"
       : "") +
     // 집안일: "지금 하나만" 추천 + 전체 목록은 접어 둬요
     (type === "task" ? pickBlock(draw) : "") +
