@@ -1,6 +1,7 @@
 import { now } from "./mode.js";
 import { btn, modal, dialog } from "./ui.js";
 import { phase } from "./shift.js";
+import { yardHTML, paintYard } from "./yard.js";
 export function portrait(p, size) {
   return (
     '<i class="face face' +
@@ -37,7 +38,10 @@ export function scene(tab) {
     "</div>" +
     (tab > 0
       ? ""
-      : '<div class="garden" role="img" aria-label="선영, 단하, 현우와 검은 코숏, 뱅갈의 마당"><div class="panorama"></div>' +
+      : // 배경·집·가족을 따로 겹쳐 그리는 마당 (js/yard.js)
+        '<div class="garden" role="img" aria-label="선영, 단하, 현우와 검은 코숏, 뱅갈의 마당"><div class="yard">' +
+        yardHTML(clock()[0]) +
+        "</div>" +
         Array.from(
           { length: 16 },
           (_, i) => '<i style="--x:' + i * 6 + "%;--d:-" + i * 1.7 + 's"></i>',
@@ -94,8 +98,11 @@ function render() {
     garden = document.querySelector(".garden"),
     b = document.querySelector(".weather");
   // 현우 근무 중이면 근무복 그림으로 (art/spring_duty.webp · art/seasons_duty.webp)
-  if (garden)
+  if (garden) {
     garden.className = "garden season" + s + " time" + t + (phase() === "duty" ? " duty" : "");
+    const yard = garden.querySelector(".yard");
+    if (yard) paintYard(yard, s);
+  }
   if (b)
     b.textContent =
       (choice < 0 ? "자동 " : "") + seasons[s] + " ▾";

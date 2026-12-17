@@ -579,3 +579,28 @@ button.danhaLook .pxFig { --sz: 40px; }
 
 .closetCard .figs .pxFig + .pxFig { margin-left: -16px; }
 .photoZone .pxFig { margin: -10px -8px 0; }
+
+/* ── 마당: 계절 배경 + 집 + 가족을 따로 겹쳐 그려요 (js/yard.js) ──
+   예전 한 장짜리 그림(.panorama)과 같은 3:1 비율·같은 높이로, 좁은 폰에선 양옆이 살짝 잘려요 */
+.garden .yard {
+  position: absolute;
+  inset: 0 auto 0 50%;
+  transform: translateX(-50%);
+  aspect-ratio: 3/1;
+  height: 100%;
+  overflow: hidden;
+  isolation: isolate;
+  background: #97d8f9;
+}
+.garden .yard img,
+.garden .yard .suit {
+  position: absolute;
+  transform: translateX(-50%);
+  object-fit: contain;
+  object-position: center bottom;
+  filter: drop-shadow(0 2px 1px #38251c55);
+  pointer-events: none;
+}
+.garden .yard .vista { width: 100%; filter: none; }
+.garden .yard .suit { height: 77%; aspect-ratio: 1; bottom: 0.2%; background-repeat: no-repeat; }
+.garden .yard ~ i { z-index: 2; }

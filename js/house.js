@@ -29,6 +29,8 @@ function progress() {
   );
 }
 const stage = () => steps.filter((n) => n <= level()).length - 1;
+// 마당 그림에 쓰는 집 단계 1~10
+export const yardStage = () => Math.max(1, stage() + 1);
 export const balance = () =>
   (state().credit || 0) +
   rows("done").reduce((n, x) => n + (x.gems || 0), 0) +
