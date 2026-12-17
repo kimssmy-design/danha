@@ -3,7 +3,6 @@
 import { villageData as state, mutate, data, actor as me } from "./store.js";
 import { btn, modal, gem } from "./ui.js";
 import { balance } from "./house.js";
-import { portrait } from "./village.js";
 import { now } from "./mode.js";
 
 // ── 계절 ──
@@ -129,53 +128,64 @@ export function figure(o, who, size = 64) {
   );
 }
 const NAMES = { 0: "선영", 1: "현우", d: "단하" };
-// 포토존: 지금 입은 옷으로 가족 세 명
-function photo() {
-  return (
-    '<div class="photoZone">' +
-    [0, D, 1]
-      .map((w) => {
-        const o = wearing(w);
-        return "<span>" + (o ? figure(o, w, w === D ? 96 : 116) : portrait(w === D ? 2 : w, 48)) + "<small>" + NAMES[w] + "</small></span>";
-      })
-      .join("") +
-    "</div>"
-  );
-}
-export function closet(tab = 0) {
-  const list = OUTFITS.filter((o) => (tab ? o.file === "outfit_danha" : o.file !== "outfit_danha")),
+const SEASON_LAND = ["spring", "summer", "autumn", "winter"];
+const people = (o) => o.cells.filter((w) => w !== null);
+const isOn = (o) => people(o).every((w) => (state().wear || {})[w] === o.id);
+
+// 옷장 = 레트로 게임 "장비 화면"
+// 위: 계절 마당 무대에 고른 옷을 미리 입혀 보기 · 가운데: 아이템 칸 · 아래: 버튼 하나
+// tab 0 단하 드레스 / 1 커플·가족 옷, sel 고른 칸 번호
+export function closet(tab = 0, sel = null) {
+  const list = OUTFITS.filter((o) => (tab ? o.file !== "outfit_danha" : o.file === "outfit_danha")),
     rev = state().revision;
+  // 처음 열면 지금 입은 옷(없으면 첫 칸)을 골라 둬요
+  if (sel === null) sel = Math.max(0, list.findIndex(isOn));
+  const o = list[sel],
+    have = owned().includes(o.id),
+    on = isOn(o),
+    money = balance(),
+    short = o.price - money;
+  const stage =
+    '<div class="gStage" style="background-image:url(art/land/' + SEASON_LAND[seasonNow()] + '.webp)">' +
+    people(o).map((w) => figure(o, w, w === D ? (tab ? 124 : 196) : 150)).join("") +
+    (on ? '<span class="gBadge">입는 중</span>' : "") +
+    "</div>" +
+    '<div class="gPlate"><b>' + o.name + "</b><small>" + o.tag + "</small></div>";
+  const slots =
+    '<div class="gSlots' + (tab ? " gPairs" : "") + '" role="listbox" aria-label="옷 고르기">' +
+    list
+      .map((x, i) =>
+        btn(
+          '<span class="gThumb">' + people(x).map((w) => figure(x, w, tab ? (w === D ? 64 : 80) : 100)).join("") + "</span>" +
+            (isOn(x) ? '<i class="gMark on">★</i>' : owned().includes(x.id) ? '<i class="gMark">✓</i>' : '<i class="gPrice">' + gem + x.price + "</i>"),
+          () => closet(tab, i),
+          "gSlot" + (i === sel ? " sel" : ""),
+        ),
+      )
+      .join("") +
+    "</div>";
+  const action = on
+    ? btn("벗기", () => dress(o, false, tab, sel, rev), "wide gAct")
+    : have
+      ? btn("입기 ✨", () => dress(o, true, tab, sel, rev), "wide primary gAct")
+      : short > 0
+        ? '<button type="button" class="wide gAct" disabled>' + gem + " " + o.price + " · 보석 " + short + "개 더 모아요</button>"
+        : btn(gem + " " + o.price + " 사고 입기", () => buy(o, tab, sel, rev), "wide primary gAct");
   modal(
     "👗 옷장",
-    photo() +
-      '<div class="tabs seg" role="group" aria-label="옷 종류">' +
-      btn("커플 · 가족 옷", () => closet(0), tab ? "" : "on") +
-      btn("단하 드레스", () => closet(1), tab ? "on" : "") +
-      '</div><p class="closetWallet">' + gem + " " + balance() + "</p>" +
-      '<div class="closetGrid">' +
-      list
-        .map((o) => {
-          const have = owned().includes(o.id),
-            on = o.cells.filter((w) => w !== null).every((w) => (state().wear || {})[w] === o.id);
-          return (
-            // 가족 셋 옷은 그림이 넓어서 한 줄을 다 써요
-            '<div class="closetCard' + (on ? " on" : "") + (o.cells.length > 2 ? " full" : "") + '"><div class="figs">' +
-            // 그림 칸에 여백이 많아서 크게 그리고 살짝 겹쳐요
-            o.cells.filter((w) => w !== null).map((w) => figure(o, w, o.cell != null ? 100 : w === D ? 68 : 84)).join("") +
-            "</div><b>" + o.name + "</b><small>" + o.tag + "</small>" +
-            (on
-              ? btn("벗기", () => dress(o, false, tab, rev), "small")
-              : have
-                ? btn("입기", () => dress(o, true, tab, rev), "small primary")
-                : btn(gem + " " + o.price, () => buy(o, tab, rev), "small")) +
-            "</div>"
-          );
-        })
-        .join("") +
+    '<div class="gCloset">' +
+      '<div class="gTabs" role="tablist">' +
+      btn("단하 드레스", () => closet(0), tab ? "" : "on") +
+      btn("커플 · 가족", () => closet(1), tab ? "on" : "") +
+      '<span class="gWallet">' + gem + " " + money + "</span>" +
+      "</div>" +
+      stage +
+      slots +
+      action +
       "</div>",
   );
 }
-async function buy(o, tab, rev) {
+async function buy(o, tab, sel, rev) {
   if (balance() < o.price) throw Error("보석이 " + (o.price - balance()) + "개 부족해요");
   await mutate((v) => {
     if (v.revision !== rev) throw Error("옷장을 다시 열어 주세요");
@@ -187,22 +197,22 @@ async function buy(o, tab, rev) {
     v.wear ??= {};
     for (const w of o.cells) if (w !== null) v.wear[w] = o.id;
   });
-  closet(tab);
+  closet(tab, sel);
 }
-async function dress(o, on, tab, rev) {
+async function dress(o, on, tab, sel, rev) {
   await mutate((v) => {
     if (v.revision !== rev) throw Error("옷장을 다시 열어 주세요");
     v.wear ??= {};
     for (const w of o.cells) if (w !== null) v.wear[w] = on ? o.id : null;
   });
-  closet(tab);
+  closet(tab, sel);
 }
 // 단하 탭 위쪽: 지금 입은 드레스의 단하 (누르면 옷장)
 export function danhaLook() {
   const o = wearing(D);
   return btn(
     (o ? figure(o, D, 40) : "👗") + "<small>" + (o ? o.name : "옷장") + "</small>",
-    () => closet(o?.file === "outfit_danha" || !o ? 1 : 0),
+    () => closet(o && o.file !== "outfit_danha" ? 1 : 0),
     "danhaLook",
   );
 }
