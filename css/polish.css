@@ -468,3 +468,45 @@ button.listToggle { margin-top: 8px; }
 .bagGrid span { display: flex; flex-direction: column; padding: 6px; border: 2px solid #e0c27a; border-radius: 6px; background: #fffaf0; }
 .bagGrid span.none { opacity: 0.4; font-size: 20px; }
 .bagGrid small { font-size: 12px; }
+
+/* ── 갤럭시 S24(360px)·폴드에 맞게: 추천 칸과 마을 카드 작게 ── */
+/* 추천 칸: 제목 한 줄, 오른쪽 버튼은 글자 링크로 작게 */
+.pickOne { padding: 6px 8px; margin-bottom: 8px; }
+.pickOne .pickHead { gap: 6px; margin-bottom: 4px; flex-wrap: nowrap; }
+.pickOne .pickHead b { font-size: 15px; white-space: nowrap; }
+.pickOne .pickBtns { flex: 0 1 auto; min-width: 0; gap: 10px; }
+.pickOne .pickBtns button.link,
+.pickOne .extras button.link {
+  min-height: 32px;
+  min-width: 0;
+  padding: 0 2px;
+  font-size: 13px;
+  white-space: nowrap;
+  background: none;
+  border: 0;
+  box-shadow: none;
+}
+/* 추천된 집안일 줄: 오른쪽 버튼을 작게 해서 이름이 잘리지 않게 */
+.pickOne .task { min-width: 0; }
+.pickOne .task > .plain { min-width: 0; word-break: keep-all; overflow-wrap: break-word; }
+.pickOne .task > button:not(.check):not(.plain) {
+  min-width: 0;
+  min-height: 40px;
+  padding: 2px 6px;
+  font-size: 12px;
+}
+/* 다른 거 · 방금 한 일 한 줄 */
+.pickOne .extras { margin-top: 4px; padding-top: 4px; justify-content: space-between; }
+.pickOne .other { display: inline-block; margin: 0; }
+
+/* 마을 카드: 그림 폭을 줄여 높이를 낮춰요 (그림 자체는 그대로) */
+body .rpg { padding: 5px; margin-bottom: 8px; }
+body .rpg .homelink { grid-template-columns: 42% 1fr; line-height: 1.3; padding: 3px; }
+body .rpg .nextRoom { gap: 2px; font-size: 14px; }
+body .rpg .nextRoom small { font-size: 12px; }
+body .rpg .rline { margin: 6px 0; }
+body .rpg .rline button { min-height: 36px; padding: 4px 6px; font-size: 14px; }
+/* 폴드 펼친 화면(넓은 화면)에서는 카드가 너무 커지지 않게 */
+@media (min-width: 600px) {
+  body .rpg .homelink { grid-template-columns: 34% 1fr; }
+}

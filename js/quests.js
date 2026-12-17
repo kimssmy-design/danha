@@ -216,14 +216,12 @@ export function dashboard() {
     "</p>" +
     // 함께 채우는 주간 목표: 둘 다 채우면 소원 카드
     btn(
-      "이번 주 " +
+      // 한 줄에 들어가게 짧게 (자세한 설명은 눌러서 보는 보상함에 있어요)
+      ([0, 1].every((o) => stats(o).count >= target(o)) ? "🎁 소원 확정! " : "🎁 이번 주 ") +
         [0, 1]
           .map((o) => names[o] + " " + stats(o).count + "/" + target(o))
           .join(" · ") +
-        ([0, 1].every((o) => stats(o).count >= target(o))
-          ? " · 소원 확정!"
-          : " · 둘 다 채우면 소원") +
-        "  ›",
+        " ›",
       () => rewards(me),
       "wide " +
         ([0, 1].every((o) => stats(o).count >= target(o)) ? "mint" : ""),
@@ -564,10 +562,11 @@ function justDid() {
     false,
   );
 }
-function extras() {
+function extras(other = "") {
   const list = rows("done").filter((x) => x.extra && x.owner === me && x.date === today());
   return (
     '<div class="extras">' +
+    other +
     list
       .map((x) =>
         btn("✓ " + esc(x.title), async () => {
@@ -600,15 +599,17 @@ function pickBlock(draw) {
     '<section class="pickOne">' +
     head +
     task(q) +
-    btn(
-      "다른 거",
-      () => {
-        skip(q);
-        draw();
-      },
-      "link other",
+    // "다른 거"와 "방금 한 일"을 한 줄에 놓아서 칸 높이를 줄여요
+    extras(
+      btn(
+        "↻ 다른 거",
+        () => {
+          skip(q);
+          draw();
+        },
+        "link other",
+      ),
     ) +
-    extras() +
     "</section>"
   );
 }
