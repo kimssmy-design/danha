@@ -397,3 +397,33 @@ button.shiftLine {
 .garden.duty:not(.season0) .panorama {
   background-image: url(../art/seasons_duty.png), url(../art/seasons.png);
 }
+
+/* 좁은 폰(갤럭시 S24 등 화면 폭 360px)에서도 집안일 아이콘을 보여줘요.
+   예전엔 공간이 좁다고 아예 숨겼는데, 크기만 줄여서 보여줘요. */
+@media (max-width: 365px) {
+  body .task .item {
+    display: inline-block;
+    width: 26px !important;
+    height: 26px !important;
+  }
+}
+
+/* ── 지금 하나만 · 목록 접기 ── */
+.pickOne {
+  margin: 4px 0 10px;
+  padding: 8px;
+  border: 3px solid #e0a83a;
+  border-radius: 6px;
+  background: #fff4cf;
+}
+.pickOne .pickHead {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 6px;
+}
+.pickOne .pickHead b { font-size: 16px; }
+.pickOne .task { margin: 0; }
+.pickOne p { margin: 4px 0; font-size: 14px; text-align: center; }
+.pickOne .other { display: block; margin: 6px auto 0; }
+button.listToggle { margin-top: 8px; }

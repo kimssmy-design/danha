@@ -12,6 +12,7 @@ import { actor, data, save } from "./store.js";
 import { now } from "./mode.js";
 import { btn, modal, dialog } from "./ui.js";
 import { phase, kind } from "./shift.js";
+import { candidates } from "./pick.js";
 
 // ── 그림 칸 위치 ──
 // cats.png: 위 샤샤, 아래 샤워 / 왼쪽부터 기쁨 · 서운함 · 삐침
@@ -123,7 +124,7 @@ export function status() {
     d = today();
   const list = worklist().filter((q) => q.type === "task");
   const late = list
-    .filter((q) => !complete(q) && t >= deadline(q, d))
+    .filter((q) => !complete(q) && !folded(q) && t >= deadline(q, d))
     .sort((a, b) => deadline(a, d) - deadline(b, d));
   // 현우가 근무 중이거나 자는 중이면 현우를 재촉하지 않아요
   const busy = p === 1 && ["duty", "sleep"].includes(phase());
@@ -144,6 +145,43 @@ export const cleanliness = (s) => Math.max(0, 3 - s.late.length);
 // ── 오늘은 쉬기 · 기록 목표 (현재 캐릭터별로 저장) ──
 const restId = (p) => "mood_rest_" + today() + "_" + p;
 const resting = (p = actor) => data.some((x) => x.c === "items" && x.id === restId(p));
+// ── 오늘 컨디션: 쉬기 / 조금만 / 보통 (기본은 보통, 매일 고르지 않아도 돼요) ──
+//  · 쉬기: 재촉 문구만 숨겨요 (예전 "오늘은 쉬기"와 같아요)
+//  · 조금만: 고른 순간의 추천 3개만 오늘 할 일로 남기고, 나머지는 "내일로 접어 둔 일"
+//    → 접어 둔 일은 밀림·집 소품·고양이 서운함에 들어가지 않아요
+const energyId = (p) => "energy_" + today() + "_" + p;
+export function energyOf(p = actor) {
+  if (resting(p)) return { mode: "rest", keep: [] };
+  const e = data.find((x) => x.c === "items" && x.id === energyId(p));
+  return e?.mode === "light" ? { mode: "light", keep: e.keep || [] } : { mode: "normal", keep: [] };
+}
+export const ENERGY = { rest: "쉬기", light: "조금만", normal: "보통" };
+// 그 사람이 "조금만"으로 접어 둔 일인지 (p를 안 주면 둘 중 누구라도)
+export function folded(q, p) {
+  if (q.freq || q.type !== "task") return false;
+  return (p == null ? [0, 1] : [p]).some((o) => {
+    const e = energyOf(o);
+    return e.mode === "light" && (q.who === o || q.who === 2) && !e.keep.includes(q.id);
+  });
+}
+export async function setEnergy(mode, p = actor) {
+  const rest = data.find((x) => x.c === "items" && x.id === restId(p)),
+    light = data.find((x) => x.c === "items" && x.id === energyId(p));
+  if (mode !== "rest" && rest) await save(rest, true);
+  if (mode !== "light" && light) await save(light, true);
+  if (mode === "rest" && !rest)
+    await save({ id: restId(p), c: "items", type: "moodrest", owner: p, date: today() });
+  if (mode === "light")
+    await save({
+      id: energyId(p),
+      c: "items",
+      type: "energy",
+      owner: p,
+      date: today(),
+      mode: "light",
+      keep: candidates(p, true).slice(0, 3).map((q) => q.id),
+    });
+}
 const goalOf = (p = actor) =>
   data.find((x) => x.c === "items" && x.id === "mood_goal_" + p) || {};
 
@@ -355,7 +393,7 @@ export function badgeChip() {
 }
 
 // 고양이를 누르면: 오늘은 쉬기 · 기록 목표
-function settings() {
+export function settings() {
   const p = actor,
     g = goalOf(p),
     rest = resting(p);
@@ -379,15 +417,20 @@ function settings() {
   modal(
     CATS[catDay()].name + " · " + names[p],
     "<p>밀린 집안일이 있으면 고양이가 알려줘요. 밤 10시~오전 8시에는 조용해요.</p>" +
-      btn(
-        rest ? "오늘은 쉬기 끄기" : "오늘은 쉬기 (재촉 문구만 숨겨요)",
-        async () => {
-          if (rest) await save({ id: restId(p), c: "items" }, true);
-          else await save({ id: restId(p), c: "items", type: "moodrest", owner: p, date: today() });
-          dialog.close();
-        },
-        "wide " + (rest ? "mint" : "on"),
-      ) +
+      "<h3>오늘 컨디션</h3><div class=\"tabs seg\">" +
+      ["rest", "light", "normal"]
+        .map((m) =>
+          btn(
+            ENERGY[m],
+            async () => {
+              await setEnergy(m, p);
+              dialog.close();
+            },
+            energyOf(p).mode === m ? "on" : "",
+          ),
+        )
+        .join("") +
+      "</div><p><small>쉬기: 재촉하지 않아요 · 조금만: 지금 추천 3개만 오늘 할 일로, 나머지는 내일로 접어요</small></p>" +
       "<p><small>기록 목표를 켜면 저녁에 말풍선 끝에 한 줄로만 살짝 알려줘요.</small></p>" +
       choice("ledger", "가계부 기록 목표", [[0, "끄기"], [3, "주 3회"], [5, "주 5회"], [7, "매일"]]) +
       choice("diary", "단하 일기 목표", [[0, "끄기"], [3, "주 3회"], [7, "매일"]]),

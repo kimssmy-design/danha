@@ -14,15 +14,18 @@ import { actor as me, me as registered, data, save } from "./store.js";
 import { today, rows, stats, done, doneId, names } from "./game.js";
 import { btn, modal, dialog, tag, form, empty, emptyAction, esc, line } from "./ui.js";
 import { pix } from "./pixels.js";
-import { celebrate, onPropTap, status } from "./mood.js";
+import { celebrate, onPropTap, status, energyOf, ENERGY, folded, settings as moodSettings } from "./mood.js";
+import { pickOne, skip } from "./pick.js";
 import { startRow, startTask, minutesFor, usual, avoided, splitTask, toast } from "./start.js";
 import { phase, PHASE, onDay, shiftLine, seedBaby } from "./shift.js";
 let filter = 0,
+  open = false, // 집안일 전체 목록 펼침 여부 (기본은 접어 둬요)
   redraw = () => {};
 // 집 위 소품을 누르면: 필터를 풀고 그 퀘스트로 스크롤 + 잠깐 강조
 onPropTap((q) => {
-  if (filter) {
+  if (filter || !open) {
     filter = 0;
+    open = true;
     redraw();
   }
   const el = document.querySelector('.task[data-q="' + CSS.escape(q.id) + '"]');
@@ -394,6 +397,7 @@ function task(q) {
           q.type === "task" ? slot(q) : "",
           q.type === "task" && q.freq ? ruleLabel(q.rule) : "",
           q.level >= 2 ? "★ " + levels[q.level] : "",
+          !hit && folded(q, me) ? "내일로 접어 둠" : "",
           started
             ? "▶ " + new Date(started.time).toTimeString().slice(0, 5) + " 시작"
             : "",
@@ -502,6 +506,62 @@ export function tasks(type, draw) {
         rows("done").filter((x) => x.kind === "baby" && x.date === today() && !x.skip).length +
         "개</b> ✓</p>"
       : "") +
+    // 집안일: "지금 하나만" 추천 + 전체 목록은 접어 둬요
+    (type === "task" ? pickBlock(draw) : "") +
+    (type === "task" && !open
+      ? tools() +
+        shiftLine(draw) +
+        btn(
+          "전체 목록 보기 · " + remaining() + " ▾",
+          () => {
+            open = true;
+            draw();
+          },
+          "wide listToggle",
+        ) +
+        "</div>"
+      : listBody(type, draw))
+  );
+}
+function remaining() {
+  const list = worklist().filter((q) => [me, 2].includes(q.who));
+  const left = list.filter((q) => !done(q, me)),
+    away = left.filter((q) => folded(q, me)).length;
+  // "조금만"이면 오늘 할 일과 접어 둔 일을 나눠서 보여줘요
+  if (away) return "오늘 " + (left.length - away) + "개 · 접어 둔 일 " + away + "개";
+  return left.length ? "남은 " + left.length + "개" : "다 했어요 ✓";
+}
+// 고양이 추천 하나 (이미 만든 퀘스트 줄을 그대로 써서 체크·시작·면제가 다 돼요)
+function pickBlock(draw) {
+  const e = energyOf(me),
+    q = e.mode === "rest" ? null : pickOne(me);
+  const head =
+    '<div class="pickHead"><b>🐾 지금 하나만</b>' +
+    btn("컨디션 " + ENERGY[e.mode] + " ›", () => moodSettings(), "link") +
+    "</div>";
+  if (e.mode === "rest")
+    return '<section class="pickOne">' + head + "<p>오늘은 쉬는 날이에요. 하고 싶은 게 있으면 목록에서 골라요.</p></section>";
+  if (!q)
+    return '<section class="pickOne done">' + head + "<p>" +
+      (e.mode === "light" ? "오늘 정한 만큼 다 했어요! 🎉" : "지금 내 몫은 다 했어요! 🎉") +
+      "</p></section>";
+  return (
+    '<section class="pickOne">' +
+    head +
+    task(q) +
+    btn(
+      "다른 거",
+      () => {
+        skip(q);
+        draw();
+      },
+      "link other",
+    ) +
+    "</section>"
+  );
+}
+function listBody(type, draw) {
+  return (
     '<div class="tabs seg" role="group" aria-label="담당 필터">' +
     ["전체", "내 담당", "함께"]
       .map((s, i) =>
@@ -546,6 +606,17 @@ export function tasks(type, draw) {
         );
       })
       .join("") +
+    (type === "task"
+      ? btn(
+          "목록 접기 ▴",
+          () => {
+            open = false;
+            filter = 0;
+            draw();
+          },
+          "wide listToggle",
+        )
+      : "") +
     "</div>"
   );
 }
