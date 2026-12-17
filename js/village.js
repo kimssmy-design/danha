@@ -24,7 +24,7 @@ function clock() {
     : [Math.floor(choice / 4), choice % 4];
 }
 
-export function scene(tab) {
+export function scene(tab, corner = "") {
   const label = [
     "단하네 퀘스트",
     "마을 달력",
@@ -35,6 +35,7 @@ export function scene(tab) {
   return (
     '<div class="landscape"><div class="titleboard">' +
     label +
+    corner +
     "</div>" +
     (tab > 0
       ? ""

@@ -119,14 +119,20 @@ function draw() {
   if (!testing && !ready) localStorage.danhaStart = shared ? "shared" : "local";
   ready = true;
   main.innerHTML =
-    scene(tab, demo) +
-    '<div class="tools">' +
-    btn("? 사용법", help) +
-    btn("♪ 소리", soundMenu) +
-    (testing
-      ? btn("테스트 " + today().slice(5), testMenu)
-      : "<small>" + mode + "</small>") +
-    "</div>" +
+    // 위쪽 도구 줄 대신: 제목 오른쪽 끝 ♪ 하나 (소리 설정 + 사용법·백업)
+    scene(
+      tab,
+      btn(
+        "♪",
+        () =>
+          soundMenu(() =>
+            btn("? 사용법 · 백업", help, "wide") +
+              (testing ? btn("테스트 " + today().slice(5), testMenu, "wide") : "") +
+              '<p class="soundMode"><small>' + mode + "</small></p>",
+          ),
+        "soundCorner",
+      ),
+    ) +
     [
       () =>
         '<div class="columns">' +
@@ -142,7 +148,6 @@ function draw() {
       () =>
         '<div class="columns">' +
         "<div>" +
-        panel() +
         tasks("baby", draw) +
         "</div>" +
         "<div>" +

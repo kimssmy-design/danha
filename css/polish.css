@@ -954,3 +954,39 @@ button.eMode.on b:after { content: " ✓"; color: #5d7f2e; }
 .eMore summary { font-size: 14px; cursor: pointer; }
 .eSay .catFace { display: block; background: url(../art/cats.webp) var(--x) var(--y) / 300% 200% no-repeat; image-rendering: pixelated; }
 body dialog .bagHow small { color: #fff3d0; opacity: 0.9; }
+
+/* ── 단하의 하루 다듬기 ── */
+/* 위쪽 도구 줄 대신 제목 오른쪽 끝 ♪ */
+main > .tools { display: none; }
+.titleboard { position: relative; }
+.titleboard button.soundCorner {
+  position: absolute; right: 6px; top: 50%; transform: translateY(-50%);
+  width: 36px; height: 36px; min-height: 36px; padding: 0; font-size: 18px; line-height: 1;
+}
+dialog .soundMode { margin: 8px 0 0; text-align: center; opacity: 0.7; }
+dialog .modalBody > button.wide + button.wide { margin-top: 6px; }
+/* 육아 카드: 모두 같은 크기, 글은 넘치면 말줄임 */
+button.bTile {
+  height: 92px; min-height: 92px; padding: 7px 6px 5px;
+  grid-template-rows: 26px 18px 14px 14px; align-content: center; gap: 1px; overflow: hidden;
+}
+button.bTile b, button.bTile .bDesc, button.bTile small {
+  display: block; width: 100%; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  -webkit-line-clamp: unset;
+}
+button.bTile b { font-size: 14px; line-height: 18px; }
+button.bTile .bDesc { font-size: 11px; line-height: 14px; opacity: 0.7; }
+button.bTile small { font-size: 11px; line-height: 14px; }
+/* 관리 · 옷장 버튼: 같은 크기 */
+.babyTop { gap: 6px; }
+.babyTop > button.link, .babyTop > button.danhaLook {
+  flex: none; width: 64px; height: 40px; min-height: 40px; padding: 0 4px; margin: 0;
+  display: inline-flex; align-items: center; justify-content: center; gap: 2px;
+  font-size: 13px; white-space: nowrap; overflow: hidden;
+  border: 2px solid #c99a5b; border-radius: 6px; background: #fff7dc; text-decoration: none;
+}
+.babyTop > button.link { margin-left: auto; }
+.babyTop > button.danhaLook .pxFig { --sz: 26px; }
+.babyTop > button.danhaLook small { font-size: 0; }
+.babyTop > button.danhaLook small::after { content: "옷장"; font-size: 13px; }
+.titleboard button.soundCorner { color: #61361f; background: #fff1b8; border: 2px solid #3b2418; border-radius: 6px; box-shadow: inset 0 -3px 0 #e0a83a; font-family: sans-serif; }

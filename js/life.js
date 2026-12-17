@@ -117,7 +117,7 @@ function viewNote(i) {
   if (!x) return;
   const d = new Date(x.date + "T12:00:00Z");
   modal(
-    x.date.slice(5).replace("-", "월 ") + "일 " + "일월화수목금토"[d.getUTCDay()] + "요일",
+    x.date.slice(2).replaceAll("-", ".") + " (" + "일월화수목금토"[d.getUTCDay()] + ")",
     '<div class="nView">' +
       (hasPhoto(x) ? '<img alt="단하 사진" src="' + esc(x.image) + '">' : '<div class="nNoPic">📝</div>') +
       "<p>" + esc(x.title || "") + "</p>" +

@@ -87,7 +87,10 @@ export function reward(level) {
     note(hz, i * 0.09, 0.14, 0.062),
   );
 }
-export function soundMenu() {
+// extra: 소리 창 아래에 붙일 버튼(사용법 등)을 만드는 함수
+let extra = null;
+export function soundMenu(more) {
+  if (more) extra = more;
   const row = (id, label, value) =>
     '<label style="display:block;margin:16px 0">' +
     label +
@@ -100,7 +103,7 @@ export function soundMenu() {
     '"></label>';
   modal(
     "소리 설정",
-    "<small>Happy Town · Guy G. Gamerson</small>" +
+    "<small>Flowerbed Fields · Zane Little Music</small>" +
       row("danhaMusic", "배경음악", music) +
       row("danhaFX", "효과음", fx) +
       btn(
@@ -118,6 +121,8 @@ export function soundMenu() {
         "wide primary",
       ),
   );
+  if (extra) document.querySelector("dialog .modalBody")?.insertAdjacentHTML("beforeend", extra());
+
   function save() {
     localStorage.danhaMusic = music;
     localStorage.danhaFX = fx;

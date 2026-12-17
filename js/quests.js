@@ -248,7 +248,8 @@ export function quest(type, x) {
     "육아 퀘스트",
     x,
     [
-      ["title", "할 일"],
+      ["title", "이름 (3~5글자)", "text", x.title || "", 'maxlength="8" placeholder="예: 양치"'],
+      ["desc", "설명 (선택)", "text", x.desc || "", 'maxlength="30" placeholder="예: 양치 도와주기"'],
       ["who", "담당", [...names, "누구든 (먼저 한 사람)"]],
       ["freq", "반복", ["데일리", "주간"]],
       [
@@ -304,8 +305,9 @@ function babyTile(q) {
       ? () => (sent ? save(sent, true) : save({ id: "thanks_" + hit.id, type: "thanks", from: me, to: hit.owner, title: q.title, time: now() }).then(() => toast("♥ " + names[hit.owner] + "에게 고마움을 전했어요")))
       : () => check(false);
   return btn(
-    '<i class="bIcon">' + (hit ? "✔" : babyEmoji(q.title)) + "</i>" +
+    '<i class="bIcon">' + (hit ? "✔" : babyEmoji(q.title + " " + (q.desc || ""))) + "</i>" +
       "<b>" + esc(q.title) + "</b>" +
+      '<span class="bDesc">' + esc(q.desc || "") + "</span>" +
       "<small>" +
       (babyEdit ? "✎ 고치기" : hit ? (hit.skip ? "면제" : esc(names[hit.owner] || "") + (other ? (sent ? " ♥" : " ♡") : "")) : q.freq ? "이번 주" : "") +
       "</small>",
@@ -317,8 +319,21 @@ const BABY_EMOJI = [
   [/양치/, "🪥"], [/목욕|씻/, "🛁"], [/머리 묶|묶/, "🎀"], [/머리|감/, "🧴"], [/밥|식사|간식|먹/, "🍚"],
   [/책|독서|읽/, "📖"], [/재우|잠|낮잠/, "🌙"], [/등원/, "🎒"], [/하원/, "🏠"],
   [/옷|입히/, "👗"], [/산책|놀이터|마트/, "🛒"], [/영상통화|전화/, "📱"],
-  [/약|병원/, "💊"], [/놀이|놀/, "🧸"],
+  [/약|병원/, "💊"], [/놀이|놀/, "🧸"], [/사진|찰칵/, "📷"],
 ];
+// 처음 한 번: 긴 이름을 짧은 이름으로, 원래 이름은 설명으로 옮겨요
+const RENAME = {
+  "잠자리 책 읽기": "책 읽기",
+  "쑥쑥찰칵 업로드": "사진",
+  "앙치 도와주기": "양치",
+  "양치 도와주기": "양치",
+  "씻기기": "씻기",
+  "단하 하원": "하원",
+};
+function renameBaby() {
+  for (const q of rows("baby"))
+    if (RENAME[q.title] && !q.desc) save({ ...q, title: RENAME[q.title], desc: q.title }).catch(() => {});
+}
 const babyEmoji = (t) => BABY_EMOJI.find(([re]) => re.test(t))?.[1] || "⭐";
 function babyBoard() {
   const all = rows("baby").filter((q) => done(q, 0) || done(q, 1) || babyDay(q)),
@@ -529,7 +544,7 @@ export function tasks(type, draw) {
   redraw = draw;
   late = new Set(type === "task" ? status().late : []);
   // 처음 한 번: 현우 일정에 맞춘 단하 퀘스트 만들기
-  if (type === "baby") queueMicrotask(() => seedBaby().catch(() => {}));
+  if (type === "baby") queueMicrotask(() => seedBaby().then(renameBaby, renameBaby));
   thanksToast();
   if (type === "baby" && !rows("baby").length) {
     const suggestions = [
