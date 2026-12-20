@@ -70,22 +70,19 @@ export function stats(p) {
     count: hits.filter((x) => x.kind !== "baby" && x.date >= monday(today())).length,
   };
 }
-// ── 면제권 ──
-// 주간 올클리어 보너스를 받을 때마다 1장, 최대 2장까지 모여요.
-// (처음에는 1장으로 시작해요. 예전처럼 레벨마다 주지 않아요.)
+// ── 패스권 ──
+// 매주 월요일 5장씩 새로 생기고, 남은 건 이월되지 않아요 (모아 둘 필요 없게).
+// 힘든 날 몰아서 써도 돼요. 패스한 일은 "오늘은 패스 ✓"로 완료 칸에 함께 세요.
+// (예전 면제 기록 skip 을 그대로 패스로 셉니다)
+export const PASSES = 5;
 function tickets(list) {
-  let t = 1;
-  const events = list
-    .filter(
-      (x) =>
-        (x.type === "done" && x.skip) ||
-        (x.type === "bonus" && String(x.id).split("_")[2] === "1"),
-    )
-    .sort((a, b) => a.time - b.time);
-  for (const x of events)
-    t = x.type === "done" ? Math.max(0, t - 1) : Math.min(2, t + 1);
-  return t;
+  const w = monday(today());
+  return Math.max(0, PASSES - list.filter((x) => x.type === "done" && x.skip && x.date >= w).length);
 }
+// 소원: 두 사람이 합쳐서 채우는 가족 목표 (각자 따로 채우지 않아도 돼요)
+export const familyGoal = (w = monday(today())) => Math.min(25, target(0, w) + target(1, w));
+export const familyCount = (w = monday(today())) =>
+  rows("done").filter((x) => [0, 1].includes(x.owner) && x.kind !== "baby" && monday(x.date) === w).length;
 
 // ── 레벨 곡선 ──
 // 다음 레벨까지 필요한 XP가 100, 120, 140 … 처럼 조금씩 늘어나요.
@@ -132,7 +129,7 @@ async function freezeLevels() {
 }
 
 // ── 주간 정산: 벌칙 대신 소원 카드 ──
-// 지난주에 두 사람 모두 주간 목표를 채우면 가족 보석 20개 +
+// 지난주에 가족이 합쳐서 목표(최대 25건, 패스 포함)를 채우면 가족 보석 20개 +
 // 각자의 소원 카드 하나씩이 뽑혀요. 못 채워도 아무것도 깎이지 않아요.
 // (예전 규칙으로 생긴 차감 기록은 지우지 않고 그대로 둬요.)
 let running = false;
@@ -151,11 +148,7 @@ export async function settle() {
     if (rows("wish").some((x) => x.id === id)) return;
     if (data.some((x) => x.c === "weeks" && x.date === w && x.owner != null))
       return; // 예전 규칙으로 이미 정산된 주
-    const met = [0, 1].every(
-      (o) =>
-        rows("done").filter((x) => x.owner === o && x.kind !== "baby" && monday(x.date) === w)
-          .length >= target(o, w),
-    );
+    const met = familyCount(w) >= familyGoal(w);
     if (!met) return;
     const wish = (o) => {
       const cards = rows("card").filter((x) => x.owner === o);

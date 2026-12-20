@@ -111,7 +111,7 @@ function character() {
     names[p] + " · Lv." + levelOf(p).level,
     `<section class="growthSheet"><div class="heroStats"><i class="sprite s${p}"></i>
     <div><strong>총 ${a.xp} XP</strong><progress aria-label="레벨 진행" value="${levelOf(p).into}" max="${levelOf(p).need}"></progress>
-    <small>다음 레벨까지 ${levelOf(p).need - levelOf(p).into} XP</small><div>용돈 ${a.coins} 포인트 · 면제권 ${a.tickets}장</div></div></div>
+    <small>다음 레벨까지 ${levelOf(p).need - levelOf(p).into} XP</small><div>용돈 ${a.coins} 포인트 · 패스 ${a.tickets}/5</div></div></div>
     <div class="skills">${html}</div>${btn("칭호 · " + esc(current) + "  ▸", choose, "wide")}</section>`,
   );
 }

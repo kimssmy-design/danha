@@ -9,7 +9,7 @@ import {
   ruleLabel,
 } from "./routines.js";
 import { now } from "./mode.js";
-import { target, levelOf, monday, shift } from "./game.js";
+import { target, levelOf, monday, shift, PASSES, familyGoal, familyCount } from "./game.js";
 import { sound, reward, portrait } from "./village.js";
 import { actor as me, me as registered, data, save } from "./store.js";
 import { today, rows, stats, done, doneId, names } from "./game.js";
@@ -44,7 +44,7 @@ onPropTap((q) => {
 });
 const pending = (p) =>
   data.find((x) => x.c === "claims" && x.owner === p && x.status === "대기");
-// 홈 화면용 작은 캐릭터 칩: 얼굴 · 이름 · 레벨 · 면제권 (누르면 보상함)
+// 홈 화면용 작은 캐릭터 칩: 얼굴 · 이름 · 레벨 · 이번 주 패스 (누르면 보상함)
 // 용돈 포인트는 홈에서는 숨기고 보상함에서만 보여요.
 function chip(p) {
   const { tickets } = stats(p),
@@ -55,8 +55,8 @@ function chip(p) {
       names[p] +
       " <em>LV." +
       L.level +
-      "</em></b><small>면제권 " +
-      tickets +
+      "</em></b><small>패스 " +
+      tickets + "/" + PASSES +
       "</small>" +
       // 현우 칩: 지금 근무 상태 (🚒 근무 중 등)
       (p === 1 && phase()
@@ -71,7 +71,7 @@ function chip(p) {
 }
 // 보상함: 레트로 게임의 "지갑" 화면
 //  맨 위 = 용돈 포인트(가장 크게) + 5만 원까지 게이지
-//  가운데 = 면제권 · 소원 쿠폰 (쿠폰 모양)
+//  가운데 = 이번 주 패스 · 소원 쿠폰 (쿠폰 모양)
 //  아래 = 기록은 탭으로 나눠 4개씩만 (창이 길어지지 않게)
 const WISH_USE = (x, p) => "wishuse_" + x.id + "_" + p;
 function rewards(p, tab = 0) {
@@ -126,7 +126,7 @@ function rewards(p, tab = 0) {
           }, "rwUse")
         : "") +
       "</div>"
-    : '<div class="rwCoupon empty"><b>🎫 소원 쿠폰</b><small>두 사람 모두 주간 목표를 채우면 한 장씩 생겨요</small></div>';
+    : '<div class="rwCoupon empty"><b>🎫 소원 쿠폰</b><small>가족이 합쳐 이번 주 ' + familyGoal() + '건 채우면 생겨요</small></div>';
   // ── 아래 탭: 기록 4개씩 ──
   const TABS = ["최근 완료", "용돈·소원", mine ? "내 소원 카드" : ""].filter(Boolean);
   const listOf = [
@@ -135,7 +135,7 @@ function rewards(p, tab = 0) {
         .filter((v) => v.owner === p)
         .sort((x, y) => y.time - x.time)
         .slice(0, 4)
-        .map((v) => "<li><span>" + esc(v.date.slice(5)) + " " + esc(v.title || "퀘스트") + "</span><b>" + (v.skip ? "면제" : "+" + v.xp + "XP") + "</b></li>")
+        .map((v) => "<li><span>" + esc(v.date.slice(5)) + " " + esc(v.title || "퀘스트") + "</span><b>" + (v.skip ? "패스" : "+" + v.xp + "XP") + "</b></li>")
         .join("") || "<li>아직 완료한 일이 없어요</li>",
     () =>
       data
@@ -161,7 +161,7 @@ function rewards(p, tab = 0) {
       '<div class="rwGauge"><i style="width:' + pct + '%"></i><span>' + (ready ? "5만 원 " + ready + "번 바꿀 수 있어요" : pts + " / 1,000P = 5만 원") + "</span></div>" +
       payBtn +
       "</div>" +
-      '<div class="rwRow"><div class="rwTicket"><b>🎟 면제권</b><span>' + "■".repeat(a.tickets) + "□".repeat(Math.max(0, 2 - a.tickets)) + "</span><small>" + a.tickets + " / 2장</small></div>" +
+      '<div class="rwRow"><div class="rwTicket"><b>🎟 이번 주 패스</b><span>' + "■".repeat(a.tickets) + "□".repeat(Math.max(0, PASSES - a.tickets)) + "</span><small>" + a.tickets + " / " + PASSES + "장 · 월요일 새로</small></div>" +
       couponHTML +
       "</div>" +
       '<div class="rwTabs">' +
@@ -207,17 +207,12 @@ export function dashboard() {
       .map((t) => "<span>" + t + "</span>")
       .join("") +
     "</p>" +
-    // 함께 채우는 주간 목표: 둘 다 채우면 소원 카드
+    // 가족이 합쳐서 채우는 주간 목표 (패스 포함): 채우면 서로의 소원 카드
     btn(
-      // 한 줄에 들어가게 짧게 (자세한 설명은 눌러서 보는 보상함에 있어요)
-      ([0, 1].every((o) => stats(o).count >= target(o)) ? "🎁 소원 확정! " : "🎁 이번 주 ") +
-        [0, 1]
-          .map((o) => names[o] + " " + stats(o).count + "/" + target(o))
-          .join(" · ") +
-        " ›",
+      (familyCount() >= familyGoal() ? "🎁 소원 확정! 가족 " : "🎁 이번 주 가족 ") +
+        familyCount() + "/" + familyGoal() + " ›",
       () => rewards(me),
-      "wide " +
-        ([0, 1].every((o) => stats(o).count >= target(o)) ? "mint" : ""),
+      "wide " + (familyCount() >= familyGoal() ? "mint" : ""),
     ) +
     lastWish() +
     (pending(1 - registered)
@@ -309,7 +304,7 @@ function babyTile(q) {
       "<b>" + esc(q.title) + "</b>" +
       '<span class="bDesc">' + esc(q.desc || "") + "</span>" +
       "<small>" +
-      (babyEdit ? "✎ 고치기" : hit ? (hit.skip ? "면제" : esc(names[hit.owner] || "") + (other ? (sent ? " ♥" : " ♡") : "")) : q.freq ? "이번 주" : "") +
+      (babyEdit ? "✎ 고치기" : hit ? (hit.skip ? "패스" : esc(names[hit.owner] || "") + (other ? (sent ? " ♥" : " ♡") : "")) : q.freq ? "이번 주" : "") +
       "</small>",
     tap,
     "bTile" + (hit ? " done" : "") + (babyEdit ? " edit" : ""),
@@ -379,7 +374,7 @@ function makeCheck(q) {
       }
     } else {
       if (!mine) throw Error("담당자만 완료할 수 있어요");
-      if (skip && stats(me).tickets < 1) throw Error("면제권이 없어요");
+      if (skip && stats(me).tickets < 1) throw Error("이번 주 패스를 다 썼어요. 월요일에 5장 새로 생겨요");
       sound();
       if (!skip) celebrate(q);
       const L = levelOf(me),
@@ -429,7 +424,7 @@ function makeCheck(q) {
       fx.className = "reward";
       // 알림에는 숫자 하나만 (용돈 포인트는 보상함에서 확인)
       fx.textContent = skip
-        ? "면제 완료"
+        ? "오늘은 패스 ✓"
         : up
           ? "★ Lv." + (L.level + 1) + " 레벨 업! ★"
           : "+" + xp + " XP";
@@ -466,7 +461,7 @@ function task(q) {
             ? "▶ " + new Date(started.time).toTimeString().slice(0, 5) + " 시작"
             : "",
           typical ? "평소 " + typical + "분" : "",
-          hit ? (hit.skip ? "면제" : "✔ 완료") : "",
+          hit ? (hit.skip ? "패스 ✓" : "✔ 완료") : "",
         ]
           .filter(Boolean)
           .map(esc)
@@ -490,7 +485,7 @@ function task(q) {
           )
         : "") +
     (!hit && mine && stats(me).tickets
-      ? btn("면제", () => confirm("보상 없이 면제할까요?") && check(true))
+      ? btn("패스", () => confirm("오늘은 패스할까요? (보상은 없지만 고양이는 서운해하지 않아요)") && check(true))
       : "") +
     heart(q, hit) +
     "</div>"

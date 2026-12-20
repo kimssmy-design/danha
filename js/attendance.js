@@ -25,15 +25,14 @@ function bonus(f, day, p) {
   const tasks = worklist().filter(
     (q) => q.freq === f && [p, 2].includes(q.who),
   );
-  const count = tasks.filter((q) => {
-    const x = done(q, p);
-    return x && !x.skip;
-  }).length;
+  // 패스한 일도 함께 세요. 전부가 아니라 70%만 채우면 보너스 (완벽하지 않아도 충분해요)
+  const count = tasks.filter((q) => done(q, p)).length,
+    need = Math.ceil(tasks.length * 0.7);
   const id = ["bonus", p, f, f ? monday(day) : day].join("_");
   const paid = rows("bonus").some((x) => x.id === id);
-  // 보석은 이 올클리어 보너스로만 받아요. 주간 보너스는 면제권 1장도 함께.
+  // 보석은 이 "충분히 했어요" 보너스로만 받아요.
   const [xp, coins, gems] = f ? [100, 30, 15] : [30, 10, 5];
-  const ready = !paid && count && count === tasks.length;
+  const ready = !paid && count && count >= need;
   async function collect() {
     if (day !== today() || p !== player) return attendance();
     await save(
@@ -49,13 +48,14 @@ function bonus(f, day, p) {
     " 집안일</strong> " +
     count +
     "/" +
-    tasks.length +
+    need +
+    (tasks.length > need ? '<small class="of"> (전체 ' + tasks.length + ")</small>" : "") +
     "<small>" +
     xp +
     " XP　" +
     gem +
     gems +
-    (f ? "　면제권 +1" : "") +
+
     "</small></div>" +
     (ready
       ? btn("받기", collect, "primary")
@@ -137,6 +137,6 @@ export function attendance() {
       " · 완료 보너스</div>" +
       bonus(0, day, player) +
       bonus(1, day, player) +
-      "<details><summary>보상 조건</summary><p>면제 없이 열린 담당 집안일을 모두 완료하세요. 도장은 이번 주에 들어온 날마다 1개씩, 연속이 아니어도 괜찮아요. 보석은 가족이 함께 써요.</p></details>",
+      "<details><summary>보상 조건</summary><p>열린 담당 집안일의 70%(패스 포함)만 해도 받아요. 도장은 이번 주에 들어온 날마다 1개씩, 연속이 아니어도 괜찮아요. 보석은 가족이 함께 써요.</p></details>",
   );
 }
