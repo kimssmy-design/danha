@@ -1015,3 +1015,33 @@ body main .questList .qBoard h2 { flex: none; }
 }
 /* 전체 목록 띠: 한 줄 유지 */
 button.listToggle { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 13px; }
+
+/* 옷장 칸: 가격표는 얼굴을 가리지 않게 아래쪽 띠로 */
+.gPrice {
+  top: auto; bottom: 0; left: 0; right: 0;
+  justify-content: center; padding: 2px 0; border-radius: 0;
+  font-size: 12px; background: #61361fd9; color: #ffdf9d;
+}
+.gMark { top: 3px; right: 3px; }
+
+/* ── 큰 글자 설정 폰(갤럭시 S24+ 등)에서도 버튼 글자가 잘리지 않게 ── */
+/* 홈: [선영 성장][선물 받기][현우 전환] 세 칸 똑같이, 글이 길면 두 줄까지 */
+body .rpg .rline { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; }
+body .rpg .rline button {
+  min-width: 0; height: auto; min-height: 40px; padding: 4px 3px;
+  font-size: clamp(12px, 3.6vw, 14px); line-height: 1.15;
+  white-space: normal; word-break: keep-all; overflow: visible;
+  display: flex; align-items: center; justify-content: center; gap: 2px; text-align: center;
+}
+body .rpg .rline .giftReady:before { flex: none; margin: 0; }
+/* 홈: 선영·현우 칩은 내용만큼 늘어나게 */
+body .chip { height: auto; }
+/* 단하 탭: [관리][옷장] 같은 크기 · 그림은 작게, 글은 항상 보이게 */
+.babyTop > button.link, .babyTop > button.danhaLook {
+  width: auto; min-width: 66px; padding: 0 8px; overflow: visible;
+}
+.babyTop > button.danhaLook .pxFig { --sz: 26px !important; flex: none; }
+.babyTop > button.danhaLook small::after { font-size: 13px; }
+/* 글자가 아주 크면 가방·모드 칩이 제목 아래 줄로 내려가요 (겹치지 않게) */
+.qBoard { flex-wrap: wrap; row-gap: 4px; }
+.qBoard .pickBtns { margin-left: auto; }

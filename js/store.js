@@ -120,19 +120,37 @@ export async function save(row, remove = false, create = false) {
     return;
   }
   const ref = F.doc(db, c, id);
+  // 내 화면 먼저 바꾸고(바로 반영), 서버 저장은 뒤에서. 실패하면 원래대로 되돌려요.
   if (remove) {
-    await F.deleteDoc(ref);
-    return patch(c, id, null);
+    const old = cache[c]?.find((x) => x.id === id);
+    patch(c, id, null);
+    try {
+      await F.deleteDoc(ref);
+    } catch (e) {
+      if (old) patch(c, id, old);
+      throw e;
+    }
+    return;
   }
   if (c === "entries" && !row.id) v.createdAt = F.serverTimestamp();
   if (c === "targets" || v.type === "response") return F.setDoc(ref, v);
   if (create) {
-    // 중복 방지용 트랜잭션은 화면 자동 반영이 안 돼서, 끝나면 직접 반영해요
-    await F.runTransaction(db, async (t) => {
-      if ((await t.get(ref)).exists()) throw Error("이미 처리됐어요");
-      t.set(ref, v);
-    });
-    return patch(c, id, v);
+    // 완료 체크: 서버 확인(트랜잭션)을 기다리지 않고 화면에 바로 반영해요.
+    // 다른 기기에서 이미 처리했으면 그 기록이 그대로 남고, 다른 오류면 되돌려요.
+    if (cache[c]?.some((x) => x.id === id)) throw Error("이미 처리됐어요");
+    patch(c, id, v);
+    try {
+      await F.runTransaction(db, async (t) => {
+        if ((await t.get(ref)).exists()) throw Error("이미 처리됐어요");
+        t.set(ref, v);
+      });
+    } catch (e) {
+      if (e.message !== "이미 처리됐어요") {
+        patch(c, id, null);
+        throw e;
+      }
+    }
+    return;
   }
   // 이름(id)을 정해서 저장할 때: 문서가 없으면 새로 만들고, 있으면 고쳐요.
   // (예전엔 "고치기"만 해서, 처음 만드는 기록은 "No document to update" 오류가 났어요)
