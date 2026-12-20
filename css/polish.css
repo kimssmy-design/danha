@@ -1045,3 +1045,33 @@ body .chip { height: auto; }
 /* 글자가 아주 크면 가방·모드 칩이 제목 아래 줄로 내려가요 (겹치지 않게) */
 .qBoard { flex-wrap: wrap; row-gap: 4px; }
 .qBoard .pickBtns { margin-left: auto; }
+
+/* ── 방 꾸미기 (거실 · 주방 · 현우방) ── */
+.rmTabs { display: flex; gap: 4px; align-items: center; }
+.rmTabs button { flex: 1; min-width: 0; min-height: 34px; padding: 2px 4px; font-size: 13px; white-space: nowrap; }
+.rmTabs button.on { background: #ffc46e; color: #361c22; border-color: #8a5a2b; }
+.rmGem { flex: none; padding: 4px 8px; border-radius: 6px; background: #3b2419; color: #ffdf9d; font-weight: 700; font-size: 13px; white-space: nowrap; }
+.roomScene { position: relative; width: 100%; margin-top: 6px; border: 3px solid #5b3a24; border-radius: 6px; background: center / 100% 100% no-repeat; image-rendering: pixelated; overflow: hidden; }
+.roomScene img { position: absolute; transform: translate(-50%, -100%); pointer-events: none; }
+.roomScene img.pv { animation: rmGlow 1.2s steps(2) infinite; }
+@keyframes rmGlow { 50% { filter: drop-shadow(0 0 3px #fff6a0) brightness(1.12); } }
+.rmBar { display: flex; gap: 8px; align-items: center; margin: 6px 2px 4px; }
+.rmBar b { font-size: 14px; }
+.rmBar small { flex: 1; font-size: 12px; opacity: .8; white-space: nowrap; }
+.rmGrid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
+@media (min-width: 600px) { .rmGrid { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+.rmGrid .rmTile { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; height: 76px; min-width: 0; padding: 3px 2px 0; gap: 0; border-radius: 6px; overflow: hidden; }
+.rmTile img { width: 100%; height: 34px; object-fit: contain; image-rendering: pixelated; }
+.rmTile b { width: 100%; font-size: 11px; line-height: 1.2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rmTile .rmDots { font-size: 9px; letter-spacing: 1px; color: #d98a1f; line-height: 1.1; }
+.rmTile .rmPrice { position: absolute; top: 2px; right: 2px; padding: 0 3px; border-radius: 4px; background: #61361fd9; color: #ffdf9d; font-size: 10px; font-style: normal; line-height: 1.4; }
+.rmTile.sel { outline: 3px solid #ffc46e; outline-offset: -3px; }
+.rmTile.full { background: #e6f5dc; }
+.rmTile.lock img { filter: grayscale(1) opacity(.5); }
+.rmNote { margin: 6px 0 2px; text-align: center; font-size: 13px; }
+.rmBuy { margin-top: 6px; }
+.rmBar .rmOld { flex: none; min-height: 28px; padding: 2px 8px; font-size: 12px; white-space: nowrap; }
+@media (max-height: 800px) {
+  .rmGrid .rmTile { height: 64px; }
+  .rmTile img { height: 26px; }
+}

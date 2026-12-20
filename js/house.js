@@ -4,7 +4,8 @@ import { btn, modal, dialog } from "./ui.js";
 import { stats, rows, leveling, levelOf, villageXp, xpTo } from "./game.js";
 import { testing } from "./mode.js";
 import { decorOverlay, closet } from "./closet.js";
-import { pieces, findPiece, tier, picture, width, buy, cost } from "./furniture.js";
+import { pieces, findPiece, tier, picture, width } from "./furniture.js";
+import { rooms as roomDecor } from "./rooms.js";
 const steps = [1, 5, 10, 15, 20, 30, 40, 50, 70, 100],
   rooms = "거실 주방 단하방 고양이방 서재 온실 다락방 별채 호숫가 농장".split(
     " ",
@@ -72,8 +73,6 @@ function inventory() {
       ),
     ),
     ...(state().stamp ? [60] : []),
-    // 거실 가구 (산 것만)
-    ...pieces.filter((p) => tier(state(), p)).map((p) => p.id),
   ];
 }
 const icon = (id) => {
@@ -139,7 +138,7 @@ export function village(i = stage()) {
       '"></progress><div class="rline">' +
       btn("마을 상점", () => shop()) +
       btn("👗 옷장", () => closet()) +
-      btn("집 꾸미기", () => decorate(), "primary") +
+      btn("🏠 방 꾸미기", () => roomDecor(), "primary") +
       "</div>" +
       (testing
         ? btn("연습용 +10레벨 · 보석 500", async () => {
@@ -157,34 +156,6 @@ const pieceW = (k) => {
   const p = findPiece(k);
   return p ? "width:" + width(p, tier(state(), p)) + "%;" : "";
 };
-// 상점 맨 위: 거실 가구 3칸 (첫 레벨부터 살 수 있어요)
-function livingShelf(r) {
-  const v = state(),
-    rev = v.revision;
-  return (
-    '<div class="livingShelf">' +
-    pieces
-      .map((p) => {
-        const n = tier(v, p);
-        return (
-          "<div>" + picture(p, Math.min(3, n + 1)) + "<b>" + p.name + "</b>" +
-          (n === 3
-            ? "<small>3단계 완성 ✓</small>"
-            : btn((n ? "강화 " : "구매 ") + gem + cost[n], async () => {
-                if (balance() < cost[n]) throw Error("보석이 부족해요");
-                await mutate((w) => {
-                  if (w.revision !== rev) throw Error("상점을 다시 열어 주세요");
-                  buy(w, p, n, balance());
-                });
-                shop(r);
-              }, "on")) +
-          "</div>"
-        );
-      })
-      .join("") +
-    "</div>"
-  );
-}
 function shop(r = 0) {
   const revision = state().revision,
     owned = state().owned || [],
@@ -195,7 +166,6 @@ function shop(r = 0) {
   modal(
     "마을 상점",
     '<div class="market">' +
-      livingShelf(r) +
       '<div class="rline">' +
       btn("◀", () => shop((r + 7) % 8)) +
       '<b class="woodsign">' +
@@ -252,7 +222,7 @@ function shop(r = 0) {
       "</div>",
   );
 }
-function decorate(room = 0, id = null) {
+export function decorate(room = 0, id = null) {
   const v = state(),
     layout = v.layout || {},
     items = Object.keys(layout).filter(
