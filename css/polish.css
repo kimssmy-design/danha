@@ -1083,24 +1083,42 @@ body .chip { height: auto; }
 /* ── 집안일 줄: 오른쪽 버튼을 작은 알약 두 개로 위아래 쌓기 (이름 자리 넓게) ── */
 .task .qActs { flex: none; display: flex; flex-direction: column; gap: 4px; align-items: stretch; }
 .task .qActs:empty { display: none; }
+/* 나무 팻말: 판자 무늬 + 양쪽 못 자국 (C안) */
 body .task .qActs button,
 body .pickOne .task .qActs button {
-  min-width: 52px;
-  min-height: 26px;
-  height: 26px;
-  padding: 0 6px;
+  position: relative;
+  min-width: 54px;
+  min-height: 24px;
+  height: 24px;
+  padding: 0 7px;
   font-size: 12px;
   line-height: 1;
   white-space: nowrap;
-  border-radius: 13px;
-  box-shadow: 0 2px #a9673180;
+  color: #fff1cf;
+  border: 2px solid #3b2418;
+  border-radius: 0;
+  background: linear-gradient(#a8693a 0 45%, #8f5530 45% 55%, #a8693a 55%);
+  box-shadow: 0 2px 0 #3b2418;
   display: inline-flex;
-  flex-direction: row;
   align-items: center;
   justify-content: center;
 }
-body .task .qActs .stepBtn { background: #ffcf4a; color: #4a2a12; }
-body .task .qActs .passBtn { background: #fff8e6; color: #8a6a4a; }
+body .task .qActs button::before,
+body .task .qActs button::after {
+  content: "";
+  position: absolute;
+  top: calc(50% - 1px);
+  width: 2px;
+  height: 2px;
+  background: #3b2418;
+}
+body .task .qActs button::before { left: 2px; }
+body .task .qActs button::after { right: 2px; }
+body .task .qActs button:active { transform: translateY(2px); box-shadow: none; }
+body .task .qActs .passBtn {
+  color: #3b2418;
+  background: linear-gradient(#cfa77a 0 45%, #b88d60 45% 55%, #cfa77a 55%);
+}
 /* 이름은 단어 단위로만 줄바꿈 (세탁기 돌리/기 X) */
 body .task .plain { min-width: 0; word-break: keep-all; overflow-wrap: anywhere; }
 
