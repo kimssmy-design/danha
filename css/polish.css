@@ -1075,3 +1075,7 @@ body .chip { height: auto; }
   .rmGrid .rmTile { height: 64px; }
   .rmTile img { height: 26px; }
 }
+.roomScene { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.roomScene img.drag { outline: 2px dashed #ffef8a; outline-offset: 1px; filter: drop-shadow(0 4px 3px #0007); z-index: 5; }
+.rpg .homeGo { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 4px 0 2px; }
+.rpg .homeGo button { min-height: 34px; padding: 2px 6px; font-size: 13px; white-space: nowrap; }

@@ -4,7 +4,7 @@
 // 좌표는 원본 그림 픽셀 기준: [가운데 x, 아래쪽 y, 폭, (높이)], 단계마다 다르면 배열.
 // 기록: items/family-rpg 의 livingTiers / kitchenTiers / hyunwooTiers = { 가구: 지금 단계(0~3) }
 //  (거실의 트리·소파·피아노는 예전 거실 가구 기록 livingTiers 를 그대로 이어 써요)
-import { gem, btn, modal } from "./ui.js";
+import { gem, btn, modal, dialog } from "./ui.js";
 import { villageData as state, mutate, actor } from "./store.js";
 import { balance, level, decorate } from "./house.js";
 
@@ -113,6 +113,13 @@ const items = (room) => ROOMS[room].items.map((r) => item(room, r));
 const tiersOf = (room, v = state()) => v[ROOMS[room].store] || {};
 const max = (it) => it.prices.length;
 
+// 옮긴 자리 (원본 픽셀만큼 비켜 놓기). 받침 가구(책상, 식탁…)를 옮기면 위의 소품도 같이 따라가요
+const shiftOf = (room, it, list = items(room)) => {
+  const own = state().roomPos?.[room + ":" + it.key] || [0, 0],
+    base = it.need ? list.find((x) => x.key === it.need) : null,
+    b = base ? shiftOf(room, base, list) : [0, 0];
+  return [own[0] + b[0], own[1] + b[1]];
+};
 // 방 그림: 빈 방 + 산 가구 (preview: 고른 가구를 다음 단계로 미리 보기)
 function scene(room, preview) {
   const R = ROOMS[room],
@@ -121,14 +128,16 @@ function scene(room, preview) {
   return (
     '<div class="roomScene" style="aspect-ratio:' + W + "/" + H + ";background-image:url(art/" + R.dir + '/room.webp)">' +
     items(room)
-      .map((it) => {
+      .map((it, _, list) => {
         const now = preview === it.key ? Math.min(max(it), (t[it.key] || 0) + 1) : t[it.key] || 0;
         if (!now) return "";
+        const [dx, dy] = shiftOf(room, it, list);
         return it
           .parts(now, it.need ? t[it.need] || 1 : 0)
+          .map(([f, x, y, w, h]) => [f, x + dx, y + dy, w, h])
           .map(
             ([f, x, y, w, h]) =>
-              '<img alt="" src="art/' + R.dir + "/" + f + '.webp" class="' + (preview === it.key ? "pv" : "") +
+              '<img alt="" data-k="' + it.key + '" src="art/' + R.dir + "/" + f + '.webp" class="' + (preview === it.key ? "pv" : "") +
               '" style="left:' + (x * 100) / W + "%;top:" + (y * 100) / H + "%;width:" + (w * 100) / W + "%" +
               (h ? ";height:" + (h * 100) / H + "%" : "") + '">',
           )
@@ -162,8 +171,8 @@ export function rooms(room = "living", sel = null) {
     needOK = !it?.need || (t[it.need] || 0) > 0;
   let action;
   if (!open) action = '<p class="rmNote">🔒 ' + R.lock + "</p>";
-  else if (!it) action = '<p class="rmNote">' + (done === list.length ? "✨ 방 완성! 모든 가구 최고 단계" : "가구를 골라 보세요 · 방에 미리 보여요") + "</p>";
-  else if (n >= max(it)) action = '<p class="rmNote">' + it.name + " 최고 단계 ✓</p>";
+  else if (!it) action = '<p class="rmNote">' + (done === list.length ? "✨ 방 완성!" : "가구를 골라 보세요") + (mine ? " · 길게 누르면 옮겨요" : "") + "</p>";
+  else if (n >= max(it)) action = '<p class="rmNote">' + it.name + " 최고 단계 ✓" + (mine ? " · 길게 누르면 옮겨요" : "") + "</p>";
   else if (!needOK) action = '<p class="rmNote">🔒 ' + list.find((x) => x.key === it.need).name + "부터 놓아 주세요</p>";
   else if (!mine) action = '<p class="rmNote">🔒 현우방은 현우가 직접 꾸며요</p>';
   else
@@ -189,7 +198,9 @@ export function rooms(room = "living", sel = null) {
       '<span class="rmGem">' + gem + " " + balance() + "</span></div>" +
       scene(room, open && it && n < max(it) && needOK ? it.key : null) +
       '<div class="rmBar"><b>' + R.name + "</b><small>" + done + "/" + list.length + " 완성</small>" +
-      btn("🪑 소품 배치", () => decorate(), "rmOld") +
+      (it && state().roomPos?.[room + ":" + it.key] && mine
+        ? btn("↺ 제자리", () => place(it.key, null), "rmOld")
+        : btn("★ 소품", () => decorate(), "rmOld")) +
       "</div>" +
       '<div class="rmGrid">' +
       list
@@ -209,5 +220,70 @@ export function rooms(room = "living", sel = null) {
       "</div>" +
       action,
   );
+  // 옮긴 자리 저장 (null = 처음 자리로)
+  async function place(key, d) {
+    await mutate((v) => {
+      v.roomPos ??= {};
+      if (d) v.roomPos[room + ":" + key] = d;
+      else delete v.roomPos[room + ":" + key];
+    });
+    rooms(room, key);
+  }
+  // 길게 누르기(0.4초) → 끌어서 옮기기. 짧게 누르면 그 가구를 골라요
+  const el = dialog.querySelector(".roomScene");
+  if (!el || !open || !mine) return;
+  const [W, H] = R.size;
+  let timer, drag, start;
+  const hit = (e) =>
+    [...el.querySelectorAll("img[data-k]")].reverse().find((i) => {
+      const b = i.getBoundingClientRect();
+      return e.clientX >= b.left && e.clientX <= b.right && e.clientY >= b.top && e.clientY <= b.bottom;
+    });
+  el.onpointerdown = (e) => {
+    const img = hit(e);
+    if (!img || !t[img.dataset.k]) return;
+    const key = img.dataset.k;
+    start = { x: e.clientX, y: e.clientY };
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      const box = el.getBoundingClientRect(),
+        own = state().roomPos?.[room + ":" + key] || [0, 0];
+      drag = { key, imgs: [...el.querySelectorAll('img[data-k="' + key + '"]')], own, sx: W / box.width, sy: H / box.height, d: own };
+      // 위에 놓인 소품도 같이 움직여요
+      const kids = list.filter((x) => x.need === key).map((x) => x.key);
+      drag.imgs.push(...el.querySelectorAll(kids.map((k) => 'img[data-k="' + k + '"]').join(",") || "x"));
+      drag.imgs.forEach((i) => ((i.dataset.l = i.style.left), (i.dataset.t = i.style.top), i.classList.add("drag")));
+      el.setPointerCapture(e.pointerId);
+      navigator.vibrate?.(20);
+    }, 400);
+  };
+  el.onpointermove = (e) => {
+    if (!drag) {
+      if (start && Math.hypot(e.clientX - start.x, e.clientY - start.y) > 8) clearTimeout(timer);
+      return;
+    }
+    const ddx = (e.clientX - start.x) * drag.sx,
+      ddy = (e.clientY - start.y) * drag.sy;
+    drag.d = [Math.round(drag.own[0] + ddx), Math.round(drag.own[1] + ddy)];
+    drag.imgs.forEach((i) => {
+      i.style.left = "calc(" + i.dataset.l + " + " + (ddx * 100) / W + "%)";
+      i.style.top = "calc(" + i.dataset.t + " + " + (ddy * 100) / H + "%)";
+    });
+  };
+  el.onpointerup = el.onpointercancel = (e) => {
+    clearTimeout(timer);
+    if (!drag) {
+      // 짧게 누르기 = 고르기
+      const img = start && Math.hypot(e.clientX - start.x, e.clientY - start.y) < 8 && hit(e);
+      start = null;
+      if (img && img.dataset.k !== sel) rooms(room, img.dataset.k);
+      return;
+    }
+    const { key, d } = drag;
+    drag = start = null;
+    // 방 밖으로 나가지 않게 (가운데·바닥 기준, 원본 픽셀)
+    const [dx, dy] = [Math.max(-W / 2, Math.min(W / 2, d[0])), Math.max(-H / 2, Math.min(H / 3, d[1]))];
+    place(key, dx || dy ? [dx, dy] : null);
+  };
 }
 export const roomNames = (k) => ROOMS[k]?.name;

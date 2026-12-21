@@ -10,6 +10,7 @@ import {
   save,
 } from "./store.js";
 import { village, level, balance, expansion, house } from "./house.js";
+import { rooms as roomDecor } from "./rooms.js";
 import { names, today, rows, stats, monday, done, shift, levelOf } from "./game.js";
 import { now } from "./mode.js";
 import { btn, modal, dialog, money, form, esc } from "./ui.js";
@@ -29,10 +30,15 @@ export function panel() {
         balance() +
         "</b>" +
         expansion() +
-        "<small>상점 · 집 꾸미기 ▸</small></span>",
+        "</span>",
       () => village(),
       "homelink",
     ) +
+    // 집 그림 위에 먼지·설거지 소품이 떠 있어도 바로 들어갈 수 있게 따로 둔 버튼
+    '<div class="homeGo">' +
+    btn("🏠 방 꾸미기", () => roomDecor(), "on") +
+    btn("🏪 마을 · 상점", () => village()) +
+    "</div>" +
     moodZone() +
     '<div class="rline">' +
     btn(names[p] + " 성장", character) +
