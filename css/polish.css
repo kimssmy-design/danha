@@ -1079,3 +1079,46 @@ body .chip { height: auto; }
 .roomScene img.drag { outline: 2px dashed #ffef8a; outline-offset: 1px; filter: drop-shadow(0 4px 3px #0007); z-index: 5; }
 .rpg .homeGo { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 4px 0 2px; }
 .rpg .homeGo button { min-height: 34px; padding: 2px 6px; font-size: 13px; white-space: nowrap; }
+
+/* ── 집안일 줄: 오른쪽 버튼을 작은 알약 두 개로 위아래 쌓기 (이름 자리 넓게) ── */
+.task .qActs { flex: none; display: flex; flex-direction: column; gap: 4px; align-items: stretch; }
+.task .qActs:empty { display: none; }
+body .task .qActs button,
+body .pickOne .task .qActs button {
+  min-width: 52px;
+  min-height: 26px;
+  height: 26px;
+  padding: 0 6px;
+  font-size: 12px;
+  line-height: 1;
+  white-space: nowrap;
+  border-radius: 13px;
+  box-shadow: 0 2px #a9673180;
+  display: inline-flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+}
+body .task .qActs .stepBtn { background: #ffcf4a; color: #4a2a12; }
+body .task .qActs .passBtn { background: #fff8e6; color: #8a6a4a; }
+/* 이름은 단어 단위로만 줄바꿈 (세탁기 돌리/기 X) */
+body .task .plain { min-width: 0; word-break: keep-all; overflow-wrap: anywhere; }
+
+/* ── 관리 · 목표 · 요일별: 같은 크기 작은 칩 한 줄 ── */
+.manage { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+body .manage button {
+  min-height: 30px;
+  padding: 2px 4px;
+  border: 2px solid #c8955a;
+  border-radius: 15px;
+  background: #fff8e6;
+  text-decoration: none;
+  font-size: 13px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+@media (max-width: 360px) {
+  .manage { gap: 4px; }
+  body .manage button { font-size: 12px; padding: 2px 1px; letter-spacing: -0.3px; }
+}

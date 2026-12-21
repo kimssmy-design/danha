@@ -476,21 +476,23 @@ function task(q) {
       () => quest(q.type, q),
       "plain",
     ) +
-    // 첫 걸음으로 시작하기 · 계속 밀리는 일은 반으로 나누기
-    // (자리가 좁아서 둘 중 하나만: 계속 밀리던 일이면 "나눌까"를 먼저)
+    // 오른쪽 작은 버튼 묶음 (위아래로 쌓아서 이름 자리를 넓게):
+    // 5분만 시작 · 계속 밀리는 일은 반으로 나누기 (둘 중 하나) + 패스
+    '<span class="qActs">' +
     (!hit && mine && avoided(q)
-      ? btn("✂<small>나눌까</small>", () => splitTask(q), "stepBtn")
+      ? btn("✂ 나눌까", () => splitTask(q), "stepBtn")
       : !hit && mine && q.type === "task"
         ? // 👣 시작 = 5분만 탐험 타이머 (이미 시작했으면 이어서 보기)
           btn(
-            started ? "⏱<small>이어서</small>" : "👣<small>5분만</small>",
+            started ? "⏸ 이어서" : "▶ 5분",
             () => startTask(q, () => check(false)),
             "stepBtn",
           )
         : "") +
     (!hit && mine && stats(me).tickets
-      ? btn("패스", () => confirm("오늘은 패스할까요? (보상은 없지만 고양이는 서운해하지 않아요)") && check(true))
+      ? btn("패스", () => confirm("오늘은 패스할까요? (보상은 없지만 고양이는 서운해하지 않아요)") && check(true), "passBtn")
       : "") +
+    "</span>" +
     heart(q, hit) +
     "</div>"
   );

@@ -257,7 +257,7 @@ export function tools() {
   return (
     // 관리용 링크 (필터 버튼과 구분되게 글자 링크 모양)
     '<div class="manage">' +
-    btn("집안일 관리 " + list.length + "개 ›", () =>
+    btn("⚙ 관리 " + list.length, () =>
       modal(
         "집안일 관리",
         "<small>이름을 눌러 수정하거나 삭제할 수 있어요.</small>" +
@@ -284,8 +284,8 @@ export function tools() {
             : ""),
       ),
     ) +
-    btn("주간 목표 " + target(me) + "건 ›", settings) +
-    btn("📅 요일별 ›", weekView) +
+    btn("🎯 목표 " + target(me), settings) +
+    btn("📅 요일별", weekView) +
     "</div>" +
     list
       .filter((x) => rule(x) === "요청 금")
