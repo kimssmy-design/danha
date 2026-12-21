@@ -9,7 +9,7 @@ import {
   ruleLabel,
 } from "./routines.js";
 import { now } from "./mode.js";
-import { target, levelOf, monday, shift, PASSES, familyGoal, familyCount } from "./game.js";
+import { target, levelOf, monday, shift, PASSES, familyGoal, familyCount, helps } from "./game.js";
 import { sound, reward, portrait } from "./village.js";
 import { actor as me, me as registered, data, save } from "./store.js";
 import { today, rows, stats, done, doneId, names } from "./game.js";
@@ -55,8 +55,9 @@ function chip(p) {
       names[p] +
       " <em>LV." +
       L.level +
-      "</em></b><small>패스 " +
-      tickets + "/" + PASSES +
+      "</em></b><small>" +
+      // 현우는 목표·패스 없이 "이번 주 도와준 일"만 (0이면 숫자 대신 하트만)
+      (p === 1 ? "♥ 도움" + (helps() ? " " + helps() : "") : "패스 " + tickets + "/" + PASSES) +
       "</small>" +
       // 현우 칩: 지금 근무 상태 (🚒 근무 중 등)
       (p === 1 && phase()
@@ -90,7 +91,7 @@ function rewards(p, tab = 0) {
     dialog.close();
   };
   const card = (x = { type: "card", owner: registered }) =>
-    form("내 소원 카드", x, [["title", "소원 (예: 아침 설거지 대신해 주기)"]], (v) => save(v));
+    form("나에게 주는 상", x, [["title", "상 (예: 혼자 카페 1시간, 갖고 싶던 것)"]], (v) => save(v));
   const again = () => rewards(p, tab);
   // ── 용돈 포인트 ──
   const pts = a.coins,
@@ -113,12 +114,12 @@ function rewards(p, tab = 0) {
       : '<p class="rwNote">' + (goal - (pts % goal)).toLocaleString() + "P 더 모으면 5만 원 🎉</p>";
   // ── 소원 쿠폰: 둘 다 주간 목표를 채운 주마다 한 장씩 ──
   const wishes = rows("wish").sort((x, y) => y.time - x.time);
-  const coupon = wishes.find((x) => !rows("wishuse").some((u) => u.id === WISH_USE(x, p)));
-  const coupons = wishes.filter((x) => !rows("wishuse").some((u) => u.id === WISH_USE(x, p))).length;
+  const coupon = wishes.find((x) => x.wishes?.[p] !== null && !rows("wishuse").some((u) => u.id === WISH_USE(x, p)));
+  const coupons = wishes.filter((x) => x.wishes?.[p] !== null && !rows("wishuse").some((u) => u.id === WISH_USE(x, p))).length;
   const couponHTML = coupon
     ? '<div class="rwCoupon"><b>🎫 소원 쿠폰' + (coupons > 1 ? " ×" + coupons : "") + "</b><span>" +
       esc(coupon.wishes?.[p] || "원하는 소원 하나") +
-      "</span><small>" + esc(names[1 - p]) + "에게 쓰는 쿠폰 · " + esc(coupon.date.slice(5)) + " 주</small>" +
+      "</span><small>나에게 주는 상 · " + esc(coupon.date.slice(5)) + " 주</small>" +
       (mine
         ? btn("사용했어요 ✓", async () => {
             await save({ id: WISH_USE(coupon, p), type: "wishuse", owner: p, date: today(), time: now() });
@@ -126,9 +127,11 @@ function rewards(p, tab = 0) {
           }, "rwUse")
         : "") +
       "</div>"
-    : '<div class="rwCoupon empty"><b>🎫 소원 쿠폰</b><small>가족이 합쳐 이번 주 ' + familyGoal() + '건 채우면 생겨요</small></div>';
+    : '<div class="rwCoupon empty"><b>🎫 소원 쿠폰</b><small>' +
+      (p === 1 ? "현우는 목표 없이 도와주기만 해요 ♥" : "이번 주 " + familyGoal() + "건 채우면 생겨요") +
+      "</small></div>";
   // ── 아래 탭: 기록 4개씩 ──
-  const TABS = ["최근 완료", "용돈·소원", mine ? "내 소원 카드" : ""].filter(Boolean);
+  const TABS = ["최근 완료", "용돈·소원", mine && p === 0 ? "내 소원 카드" : ""].filter(Boolean);
   const listOf = [
     () =>
       rows("done")
@@ -207,10 +210,11 @@ export function dashboard() {
       .map((t) => "<span>" + t + "</span>")
       .join("") +
     "</p>" +
-    // 가족이 합쳐서 채우는 주간 목표 (패스 포함): 채우면 서로의 소원 카드
+    // 선영의 주간 목표 (현우 도움 포함): 채우면 나에게 주는 소원
     btn(
-      (familyCount() >= familyGoal() ? "🎁 소원 확정! 가족 " : "🎁 이번 주 가족 ") +
-        familyCount() + "/" + familyGoal() + " ›",
+      (familyCount() >= familyGoal() ? "🎁 소원 확정! " : "🎁 이번 주 ") +
+        familyCount() + "/" + familyGoal() +
+        (helps() ? " · ♥현우 " + helps() : "") + " ›",
       () => rewards(me),
       "wide " + (familyCount() >= familyGoal() ? "mint" : ""),
     ) +
@@ -226,7 +230,7 @@ function lastWish() {
   const w = rows("wish").find((x) => x.id === "wish_" + shift(monday(today()), -7));
   return w
     ? '<p class="statline">🎁 지난주 소원 · ' +
-        [0, 1].map((o) => names[o] + ": " + esc(w.wishes?.[o])).join(" / ") +
+        [0, 1].filter((o) => w.wishes?.[o]).map((o) => names[o] + ": " + esc(w.wishes[o])).join(" / ") +
         "</p>"
     : "";
 }

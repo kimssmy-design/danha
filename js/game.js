@@ -79,10 +79,15 @@ function tickets(list) {
   const w = monday(today());
   return Math.max(0, PASSES - list.filter((x) => x.type === "done" && x.skip && x.date >= w).length);
 }
-// 소원: 두 사람이 합쳐서 채우는 가족 목표 (각자 따로 채우지 않아도 돼요)
-export const familyGoal = (w = monday(today())) => Math.min(25, target(0, w) + target(1, w));
+// ── 선영 전용 모드 ──
+// 주간 목표·소원은 선영 기준이에요. 현우가 한 집안일은 "도와줬어요"로 선영 목표에 더해지기만 하고,
+// 현우에게는 목표·미달·재촉이 없어요. 패스는 목표에 넣지 않아요 (직접 한 일만).
+export const familyGoal = (w = monday(today())) => target(0, w);
+export const helps = (w = monday(today())) =>
+  rows("done").filter((x) => x.owner === 1 && !x.skip && x.kind !== "baby" && monday(x.date) === w).length;
 export const familyCount = (w = monday(today())) =>
-  rows("done").filter((x) => [0, 1].includes(x.owner) && x.kind !== "baby" && monday(x.date) === w).length;
+  helps(w) +
+  rows("done").filter((x) => x.owner === 0 && !x.skip && x.kind !== "baby" && monday(x.date) === w).length;
 
 // ── 레벨 곡선 ──
 // 다음 레벨까지 필요한 XP가 100, 120, 140 … 처럼 조금씩 늘어나요.
@@ -129,7 +134,7 @@ async function freezeLevels() {
 }
 
 // ── 주간 정산: 벌칙 대신 소원 카드 ──
-// 지난주에 가족이 합쳐서 목표(최대 25건, 패스 포함)를 채우면 가족 보석 20개 +
+// 지난주에 선영이 목표(직접 한 일 + 현우 도움)를 채우면 가족 보석 20개 +
 // 각자의 소원 카드 하나씩이 뽑혀요. 못 채워도 아무것도 깎이지 않아요.
 // (예전 규칙으로 생긴 차감 기록은 지우지 않고 그대로 둬요.)
 let running = false;
@@ -164,7 +169,8 @@ export async function settle() {
         date: w,
         time: Date.parse(week + "T00:00:00+09:00"),
         gems: 20,
-        wishes: [wish(0), wish(1)],
+        // 소원은 선영이 나에게 주는 상 (현우 몫은 없어요)
+        wishes: [wish(0), null],
       },
       false,
       true,

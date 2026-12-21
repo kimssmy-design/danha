@@ -164,7 +164,9 @@ export function rooms(room = "living", sel = null) {
     rev = state().revision,
     done = list.filter((it) => (t[it.key] || 0) >= max(it)).length,
     open = R.open(),
-    mine = R.owner == null || actor === R.owner;
+    // 현우방은 선영이 모은 보석으로 "선물"할 수 있어요 (현우는 집안일을 안 해도 방이 생겨요)
+    mine = true,
+    gift = R.owner != null && actor !== R.owner;
   const it = list.find((x) => x.key === sel),
     n = it ? t[it.key] || 0 : 0,
     price = it && n < max(it) ? it.prices[n] : 0,
@@ -174,10 +176,9 @@ export function rooms(room = "living", sel = null) {
   else if (!it) action = '<p class="rmNote">' + (done === list.length ? "✨ 방 완성!" : "가구를 골라 보세요") + (mine ? " · 길게 누르면 옮겨요" : "") + "</p>";
   else if (n >= max(it)) action = '<p class="rmNote">' + it.name + " 최고 단계 ✓" + (mine ? " · 길게 누르면 옮겨요" : "") + "</p>";
   else if (!needOK) action = '<p class="rmNote">🔒 ' + list.find((x) => x.key === it.need).name + "부터 놓아 주세요</p>";
-  else if (!mine) action = '<p class="rmNote">🔒 현우방은 현우가 직접 꾸며요</p>';
   else
     action = btn(
-      it.name + " " + (n ? n + 1 + "단계로 강화" : "놓기") + " · " + gem + " " + price,
+      (gift ? "🎁 " : "") + it.name + " " + (n ? n + 1 + "단계로 " + (gift ? "선물" : "강화") : gift ? "선물하기" : "놓기") + " · " + gem + " " + price,
       async () => {
         if (balance() < price) throw Error("보석이 " + (price - balance()) + "개 부족해요");
         await mutate((v) => {

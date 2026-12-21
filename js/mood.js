@@ -125,11 +125,13 @@ export function status() {
     p = actor,
     d = today();
   const list = worklist().filter((q) => q.type === "task");
+  // 현우 몫은 밀림으로 치지 않아요 (소품·별·고양이 모두): 하면 보너스, 안 해도 0
   const late = list
-    .filter((q) => !complete(q) && !folded(q) && t >= deadline(q, d))
+    .filter((q) => q.who !== 1 && !complete(q) && !folded(q) && t >= deadline(q, d))
     .sort((a, b) => deadline(a, d) - deadline(b, d));
   // 현우가 근무 중이거나 자는 중이면 현우를 재촉하지 않아요
-  const busy = p === 1 && ["duty", "sleep"].includes(phase());
+  // 현우는 재촉하지 않아요 (선영 전용 모드)
+  const busy = p === 1;
   const mine = busy ? [] : late.filter((q) => (q.who === 2 ? !done(q, p) : q.who === p));
   const kinds = [...new Set(late.map(kindOf))];
   const props = kinds.slice(0, 2).map((k) => ({ kind: k, q: late.find((q) => kindOf(q) === k) }));
