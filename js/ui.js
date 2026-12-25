@@ -69,7 +69,12 @@ export function form(title, row, fields, submit, canDelete = true) {
                   "><b>" + esc(l) + "</b></label>",
               )
               .join("") +
-            "</div></div>",
+            "</div>" +
+            // hint: [값, 설명] → 그 버튼을 골랐을 때만 한 줄 설명이 보여요
+            (kind.hint
+              ? '<small class="pickHint">' + esc(kind.hint[1]) + "</small>"
+              : "") +
+            "</div>",
         );
       return out(
         '<label class="f-' + key + '">' +

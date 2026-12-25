@@ -2,6 +2,7 @@
 // - 첫 걸음: 일 전체 대신 30초짜리 첫 동작으로 시작하게 해요 (보상 없음, 시작 시각만 기억)
 // - 걸린 시간: 첫 걸음을 누른 뒤 완료하면 걸린 분을 남기고, 2번 이상 모이면 "평소 N분"을 보여줘요
 // - 반으로 나누기: 매일 하던 일이 3일 연속 밀리면 "나눌까?"를 물어봐요
+import { restDay } from "./holiday.js";
 import { actor as me, data, save } from "./store.js";
 import { today, shift, doneId } from "./game.js";
 import { now } from "./mode.js";
@@ -201,9 +202,8 @@ export function avoided(q) {
   if (no && no.until >= today()) return false;
   const days = [];
   for (let i = 1; days.length < 3 && i < 10; i++) {
-    const d = shift(today(), -i),
-      w = new Date(d + "T12:00:00Z").getUTCDay();
-    if (q.rule === "평일" && (w === 0 || w === 6)) continue;
+    const d = shift(today(), -i);
+    if (q.rule === "평일" && restDay(d)) continue;
     days.push(d);
   }
   if (days.some((d) => didOn(q, d))) return false;

@@ -1202,3 +1202,8 @@ form:has(.pickRow) > details.more { margin: 2px 0 4px; padding: 0 10px; }
   .lvSign { animation: none; }
   .lvUp > i { display: none; }
 }
+/* 고른 버튼에 딸린 한 줄 설명 */
+.pickHint { display: none; margin-top: 3px; font-size: 12px; color: #77543c; }
+.pickRow:has([value="평일"]:checked, [value="0_5"]:checked) .pickHint { display: block; }
+/* 요일별: 공휴일 표시까지 아이콘이 셋이어도 칸을 넘지 않게 */
+body .wkList .wkTags { font-size: 14px !important; letter-spacing: -1px; white-space: normal; line-height: 1.15; overflow-wrap: anywhere; }

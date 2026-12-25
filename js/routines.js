@@ -15,6 +15,7 @@ import { btn, modal, form, line, empty, esc, dialog } from "./ui.js";
 import { defaultStep } from "./start.js";
 import { away, onDay } from "./shift.js";
 import { weekView } from "./week.js";
+import { restDay } from "./holiday.js";
 export const levels = ["쉬움", "보통", "어려움", "특별"],
   pay = [
     [5, 2],
@@ -62,6 +63,7 @@ export const ruleLabel = (r) =>
   ({
     "요청 금": "금요일 수령 확인",
     주간: "1주일에 1회 (아무 요일)",
+    평일: "평일 (주말·공휴일은 쉬어요)",
     격일: "격일 (한 날 다음 날은 쉬어요)",
     "여유 있는 날": "여유 있는 날 (일요일·현우 비번날)",
     "하고 싶을 때": "하고 싶을 때 (안 해도 괜찮아요)",
@@ -97,7 +99,8 @@ export function due(q, d = today()) {
     date = +d.slice(8),
     month = +d.slice(5, 7);
   if ([0, 6].includes(wd) && q.weekend === "-") return false;
-  if (r === "평일") return wd !== 0 && wd !== 6;
+  // 평일: 토·일요일과 공휴일(크리스마스, 대체공휴일 등)은 쉬어요
+  if (r === "평일") return !restDay(d);
   // 격일: 어제 했으면 오늘은 쉬고, 안 했으면 오늘 해요 (하루 밀려도 자연스럽게 이어져요)
   if (r === "격일") return !didOn(q, shift(d, -1));
   // 여유 있는 날: 일요일이거나 현우 비번날 (집안일을 몰아서 하기 좋은 날)
@@ -158,7 +161,7 @@ async function moveDone(q, who) {
   }
 }
 // 입력창의 "얼마나 자주" 버튼 (나머지 반복은 "그 밖에"를 누르면 나와요)
-const REPEAT = [["매일", "매일"], ["격일", "격일"], ["주간", "주 1회"], ["week", "요일 정하기"], ["하고 싶을 때", "하고 싶을 때"], ["etc", "그 밖에"]];
+const REPEAT = [["매일", "매일"], ["평일", "평일"], ["격일", "격일"], ["주간", "주 1회"], ["week", "요일 정하기"], ["하고 싶을 때", "하고 싶을 때"], ["여유 있는 날", "여유 있는 날"], ["etc", "그 밖에"]];
 const ETC = rules.filter((r) => !r.startsWith("매주 ") && !REPEAT.some((x) => x[0] === r));
 export function editTask(
   q = { type: "task", who: me, level: 1, rule: "매일" },
@@ -175,7 +178,7 @@ export function editTask(
       [
         "repeat",
         "얼마나 자주",
-        { chips: REPEAT, cols: 3 },
+        { chips: REPEAT, cols: 4, hint: ["평일", "주말·공휴일은 자동으로 쉬어요"] },
         r.startsWith("매주 ") ? "week" : ETC.includes(r) ? "etc" : r,
       ],
       ["wday", "", { chips: weekdays.map((d) => [d, d]), cols: 7, cls: "days" }, r.startsWith("매주 ") ? r.slice(-1) : "토"],

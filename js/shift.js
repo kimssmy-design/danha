@@ -6,6 +6,7 @@
 // 교대·초과근무·휴가는 날짜별로 바꿀 수 있어요 (그날만 바뀌고 주기는 그대로).
 import { data, save } from "./store.js";
 import { now } from "./mode.js";
+import { restDay } from "./holiday.js";
 import { btn, modal, form, line, dialog } from "./ui.js";
 
 const DAY = 864e5;
@@ -88,8 +89,8 @@ export function shiftLine(draw) {
         : p === "sleep"
           ? "13시까지 푹 자요"
           : p === "home"
-            ? "단하 하원 + 가벼운 일"
-            : "단하 등원·하원 + 집안일") +
+            ? (restDay(todayK()) ? "단하랑 놀기 + 가벼운 일" : "단하 하원 + 가벼운 일")
+            : restDay(todayK()) ? "단하랑 놀기 + 집안일" : "단하 등원·하원 + 집안일") +
       "</small></span><em>일정 ›</em>",
     () => schedule(draw),
     "shiftLine",

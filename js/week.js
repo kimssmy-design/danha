@@ -6,6 +6,7 @@
 import { rows, today, shift, day, monday } from "./game.js";
 import { due } from "./routines.js";
 import { kind } from "./shift.js";
+import { holiday, restDay } from "./holiday.js";
 import { modal, esc } from "./ui.js";
 
 // 선영이 늦게 오는 요일 (0 = 일, 2 = 화, 4 = 목) — 바뀌면 여기만 고치면 돼요
@@ -17,11 +18,12 @@ export function dayTags(d) {
   const k = kind(d),
     w = day(d),
     tags = [];
-  if (k === "duty") tags.push(["🚒", "현우 근무 · 할머니 등하원", "busy"]);
+  if (k === "duty") tags.push(["🚒", restDay(d) ? "현우 근무" : "현우 근무 · 할머니 등하원", "busy"]);
   else if (k === "after") tags.push(["💤", "현우 퇴근날", ""]);
   else if (k === "off") tags.push(["🧺", "현우 비번", "free"]);
-  if (LATE_DAYS.includes(w)) tags.push(["🕠", "선영 17:30 이후", "busy"]);
+  if (LATE_DAYS.includes(w) && !holiday(d)) tags.push(["🕠", "선영 17:30 이후", "busy"]);
   if (w === 0) tags.push(["☀️", "일요일", "free"]);
+  if (holiday(d)) tags.push(["🎌", holiday(d), "free"]);
   return tags;
 }
 // 바쁜 날(선영 기준): 현우 근무날이거나 선영이 늦게 오는 날

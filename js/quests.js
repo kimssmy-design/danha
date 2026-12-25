@@ -16,6 +16,7 @@ import { now } from "./mode.js";
 import { target, levelOf, monday, shift, PASSES, familyGoal, familyCount, helps } from "./game.js";
 import { sound, portrait } from "./village.js";
 import { arm } from "./levelup.js";
+import { restDay } from "./holiday.js";
 import { actor as me, me as registered, data, save } from "./store.js";
 import { today, rows, stats, done, doneId, names } from "./game.js";
 import { btn, modal, dialog, tag, form, empty, emptyAction, esc, line } from "./ui.js";
@@ -267,6 +268,9 @@ function lastWish() {
 }
 // 육아 퀘스트를 오늘 하는지: 현우 일정 / 격일(어제 했으면 쉬어요)
 function babyDay(q) {
+  // 평일만 하는 일, 그리고 등원·하원은 주말·공휴일에 쉬어요
+  if ((q.on === 5 || /등원|하원/.test(q.title)) && restDay(today())) return false;
+  if (q.on === 5) return true;
   if (q.on === 4)
     return !rows("done").some((x) => x.id.startsWith(q.id + "_" + shift(today(), -1)) && !x.skip);
   return onDay(q.on);
@@ -275,7 +279,7 @@ export function quest(type, x) {
   if (type === "task") return editTask(x);
   x ??= { type, who: 3, freq: 0 };
   // 반복·하는 날을 버튼 하나로 (값 = "주간 여부_하는 날")
-  const days = [["0_0", "매일"], ["0_4", "격일"], ["1_0", "주 1회"], ["0_1", "현우 집에 있는 날"], ["0_2", "현우 비번날"], ["0_3", "현우 근무날"]],
+  const days = [["0_0", "매일"], ["0_5", "평일"], ["0_4", "격일"], ["1_0", "주 1회"], ["0_1", "현우 집에 있는 날"], ["0_2", "현우 비번날"], ["0_3", "현우 근무날"]],
     now = (x.freq ? 1 : 0) + "_" + (x.on || 0);
   if (!days.some((d) => d[0] === now)) days.push([now, "지금 그대로"]);
   form(
@@ -284,7 +288,7 @@ export function quest(type, x) {
     [
       ["title", "", "text", x.title || "", 'maxlength="8" placeholder="이름 3~5글자 예: 양치" aria-label="이름"'],
       ["who", "누가", { chips: [[3, "누구든"], ...names.map((n, i) => [i, n])], cols: 4 }],
-      ["days", "언제", { chips: days, cols: 3 }, now],
+      ["days", "언제", { chips: days, cols: 4, hint: ["0_5", "주말·공휴일은 자동으로 쉬어요"] }, now],
       ["desc", "설명 (선택)", "text", x.desc || "", 'optional advanced maxlength="30" placeholder="예: 양치 도와주기"'],
     ],
     (v) => {
