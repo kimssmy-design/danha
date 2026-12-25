@@ -22,6 +22,8 @@ import { pix } from "./pixels.js";
 import { celebrate, onPropTap, status, energyOf, ENERGY, folded, settings as moodSettings } from "./mood.js";
 import { startRow, startTask, minutesFor, usual, avoided, splitTask, toast, bag, bagCount } from "./start.js";
 import { danhaLook } from "./closet.js";
+import { ROOM_ICON, sprite, harvest, gain } from "./juice.js";
+import { dayEnd, evening } from "./dayend.js";
 import { phase, PHASE, onDay, shiftLine, seedBaby } from "./shift.js";
 let filter = 0,
   room = "", // 펼친 방 ("" = 모두 접음, "all" = 전체 목록)
@@ -353,6 +355,11 @@ function babyBoard() {
     (weekly.length ? '<p class="bSub">이번 주</p><div class="bGrid">' + weekly.map(babyTile).join("") + "</div>" : "")
   );
 }
+// 획득 알림·수확 효과에 쓰는 그림
+const gainIcon = (q) =>
+  q.type === "baby"
+    ? '<i class="bIcon">' + babyEmoji(q.title + " " + (q.desc || "")) + "</i>"
+    : sprite(/설거지|그릇/.test(q.title) ? "dishes" : placeOf(q));
 function makeCheck(q) {
   const hit = done(q, me),
     mine = q.who === me || q.who >= 2,
@@ -384,7 +391,11 @@ function makeCheck(q) {
       if (done(q, me)) return redraw?.();
       if (skip && stats(me).tickets < 1) throw Error("이번 주 패스를 다 썼어요. 월요일에 5장 새로 생겨요");
       sound();
-      if (!skip) celebrate(q);
+      const pic = gainIcon(q);
+      if (!skip) {
+        harvest(pic); // 누르자마자 톡 튀어 오르기
+        celebrate(q);
+      }
       const L = levelOf(me),
         up = !skip && L.into + xp >= L.need,
         minutes = skip ? 0 : minutesFor(q);
@@ -426,19 +437,12 @@ function makeCheck(q) {
           time: now(),
         });
 
-      reward(up);
-      document.querySelector(".reward")?.remove();
-      const fx = document.createElement("div");
-      fx.setAttribute("role", "status");
-      fx.className = "reward";
-      // 알림에는 숫자 하나만 (용돈 포인트는 보상함에서 확인)
-      fx.textContent = skip
-        ? "오늘은 패스 ✓"
-        : up
-          ? "★ Lv." + (L.level + 1) + " 레벨 업! ★"
-          : "+" + xp + " XP";
-      document.body.append(fx);
-      setTimeout(() => fx.remove(), 1600);
+      if (skip) return toast("오늘은 패스 ✓", 1600);
+      gain(pic, q.title, "+" + xp + " XP");
+      if (up) {
+        reward(up);
+        gain(sprite("star"), "레벨 업!", "Lv." + (L.level + 1), true);
+      }
     }
   }
   return { hit, mine, started, typical, check };
@@ -606,8 +610,8 @@ function justDid() {
         coins: 0,
         gems: 0,
       });
-      sound();
-      toast("+10 XP · 기록했어요 ✓");
+      harvest(sprite("star"));
+      gain(sprite("star"), v.title.trim(), "+10 XP");
     },
     false,
   );
@@ -623,6 +627,7 @@ function extras() {
         }, "extraChip"),
       )
       .join("") +
+    (evening() ? btn("🌙 오늘 마치기", dayEnd, "link dayEnd") : "") +
     btn("＋ 방금 한 일", justDid, "link") +
     "</div>"
   );
@@ -638,19 +643,6 @@ function pickLinks() {
   );
 }
 // ── 장소로 묶은 집안일: 방 버튼 8칸 → 누른 방의 일만 바로 아래에 ──
-// 그림은 앱에 있던 도트 그림을 그대로 써요
-const sheet = (file, x, y, size) => "background:url(art/" + file + ".webp) " + x + " " + y + " / " + size + " no-repeat";
-const one = (file) => sheet(file, "50%", "50%", "contain");
-const ROOM_ICON = {
-  kitchen: sheet("icons", "0%", "50%", "300% 300%"),
-  laundry: sheet("chores", "0%", "0%", "300% 200%"),
-  living: one("living/sofa_2"),
-  bath: one("bath"),
-  cat: sheet("cats", "0%", "0%", "300% 200%"),
-  danha: sheet("icons", "50%", "50%", "300% 300%"),
-  etc: sheet("chores", "50%", "100%", "300% 200%"),
-  all: sheet("icons", "0%", "0%", "300% 300%"),
-};
 // 오늘 내가 할 남은 일 (하고 싶을 때·접어 둔 일·주간은 빼요)
 const leftIn = (list) =>
   list.filter((q) => !q.freq && [me, 2, 3].includes(q.who) && !optional(q) && !done(q, me) && !folded(q, me)).length;

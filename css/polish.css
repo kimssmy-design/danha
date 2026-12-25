@@ -1097,3 +1097,54 @@ body button.rgWeek {
 .extras { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 4px 8px; margin: 4px 2px 0; }
 .extras button.link { min-height: 32px; padding: 0 4px; font-size: 14px; }
 .extras button.extraChip { font-size: 12px; min-height: 30px; padding: 2px 8px; }
+
+/* ── 게임 손맛: 수확 · 아이템 획득 알림 · 하루 정산 ── */
+.harvest { position: fixed; z-index: 30; width: 0; height: 0; pointer-events: none; }
+.harvest .hvItem { position: absolute; left: -22px; top: -22px; width: 44px; height: 44px; display: grid; place-items: center; animation: hvPop 0.7s steps(14) both; }
+.harvest .hvItem .rgIcon { width: 44px; height: 42px; }
+.harvest .bIcon { font-style: normal; font-size: 32px; line-height: 1; }
+.harvest > b { position: absolute; width: 5px; height: 5px; background: var(--c); box-shadow: 0 0 0 1px #3b2418; animation: hvBit 0.5s steps(8) 0.05s both; }
+@keyframes hvPop {
+  0% { transform: translateY(6px) scale(0.6, 1.2); opacity: 1; }
+  35% { transform: translateY(-46px) scale(1.12, 0.95); }
+  60% { transform: translateY(-34px) scale(1); }
+  75% { transform: translateY(-38px); opacity: 1; }
+  100% { transform: translateY(-42px); opacity: 0; }
+}
+@keyframes hvBit {
+  from { transform: translate(0, 0); opacity: 1; }
+  to { transform: translate(var(--x), var(--y)); opacity: 0; }
+}
+.gains { position: fixed; left: max(8px, env(safe-area-inset-left)); z-index: 29; display: flex; flex-direction: column; gap: 4px; align-items: flex-start; max-width: min(78vw, 300px); pointer-events: none; }
+.gain {
+  display: flex; align-items: center; gap: 7px; max-width: 100%; min-height: 40px; padding: 3px 9px 5px 4px;
+  color: #4a2a18; background: #fff1cf; border: 2px solid #3b2418; border-radius: 3px;
+  box-shadow: inset 0 0 0 2px #c98a4b, inset 0 -5px 0 #e2bd80; animation: gnIn 0.22s steps(5) both;
+}
+.gain .gnIcon { flex: none; width: 32px; height: 32px; display: grid; place-items: center; }
+.gain .rgIcon { width: 30px; height: 28px; }
+.gain .bIcon { font-style: normal; font-size: 21px; line-height: 1; }
+.gain b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; }
+.gain em { flex: none; font-style: normal; font-size: 15px; color: #a3480f; white-space: nowrap; }
+.gain.big { background: #ffd34d; box-shadow: inset 0 0 0 2px #fff3d0, inset 0 -5px 0 #e0a83a; }
+.gain.out { opacity: 0; transform: translateX(-12px); transition: 0.2s steps(4); }
+@keyframes gnIn { from { transform: translateX(-60px); opacity: 0; } }
+.deBox { display: flex; flex-direction: column; gap: 8px; }
+.deList { list-style: none; margin: 0; padding: 6px 10px; background: #61361f; border: 2px solid #3b2418; border-radius: 4px; box-shadow: inset 0 2px 0 #8a5230; }
+.deList li { display: flex; align-items: center; gap: 8px; margin: 0; padding: 3px 0; color: #fff3d0; font-size: 15px; border-bottom: 2px dotted #8a5230; animation: deRow 0.18s steps(4) calc(0.2s + var(--i) * 0.16s) both; }
+.deList li:last-child { border-bottom: 0; }
+.deList .rgIcon { width: 26px; height: 24px; }
+.deList b { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.deList span { flex: none; opacity: 0.85; }
+.deList em { flex: none; min-width: 44px; text-align: right; font-style: normal; color: #ffd34d; }
+.deTotal { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin: 0; padding: 6px 10px; background: #ffd34d; border: 2px solid #3b2418; border-radius: 3px; box-shadow: inset 0 -3px 0 #e0a83a; animation: deRow 0.2s steps(4) calc(0.3s + var(--n) * 0.16s) both; }
+.deTotal small { font-size: 13px; }
+.deTotal b { font-size: 24px; line-height: 1.1; white-space: nowrap; }
+.deCat { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 14px; }
+.deCat .rgIcon { width: 40px; height: 38px; }
+.deRest { margin: 0; padding: 16px 8px; text-align: center; font-size: 16px; line-height: 1.6; }
+.extras button.dayEnd { margin-right: auto; }
+@keyframes deRow { from { transform: translateY(8px); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .gain, .deList li, .deTotal { animation: none; }
+}

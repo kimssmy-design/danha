@@ -81,6 +81,19 @@ export function sound() {
   clearTimeout(timer);
   unlock();
 }
+// 작물 뽑는 "뽁" 소리: 매번 음이 조금씩 달라요
+export function pluck() {
+  sound();
+  const hz = [392, 440, 494, 523, 587][Math.floor(Math.random() * 5)];
+  note(hz * 0.6, 0, 0.07, 0.13, "triangle", hz * 1.5);
+  note(hz * 2, 0.06, 0.06, 0.03);
+}
+// 하루 정산: 한 줄 올라올 때마다 톡, 마지막에 딩동
+export function tally(n) {
+  sound();
+  for (let i = 0; i < n; i++) note(440 + i * 45, 0.25 + i * 0.16, 0.06, 0.045, "triangle");
+  if (n) [659, 880].forEach((hz, i) => note(hz, 0.35 + n * 0.16 + i * 0.1, 0.16, 0.05));
+}
 export function reward(level) {
   sound();
   (level ? [523, 659, 784, 1047] : [659, 880]).forEach((hz, i) =>
