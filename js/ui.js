@@ -55,8 +55,24 @@ export function form(title, row, fields, submit, canDelete = true) {
       opts = opts.replace(/\badvanced\b/, "");
       const attrs = ' name="' + key + '" ' + opts;
       const out = (h) => (advanced ? (more.push(h), "") : h);
+      // 버튼으로 고르기: { chips: [[값, 이름]…], cols: 한 줄 칸 수, cls }
+      if (kind?.chips)
+        return out(
+          '<div class="pickRow ' + (kind.cls || "") + '" role="radiogroup" aria-label="' + esc(label) + '">' +
+            (label ? "<span>" + label + "</span>" : "") +
+            '<div style="--cols:' + kind.cols + '">' +
+            kind.chips
+              .map(
+                ([v, l]) =>
+                  '<label><input type="radio" name="' + key + '" value="' + esc(v) + '"' +
+                  (String(v) === String(value) ? " checked" : "") +
+                  "><b>" + esc(l) + "</b></label>",
+              )
+              .join("") +
+            "</div></div>",
+        );
       return out(
-        "<label>" +
+        '<label class="f-' + key + '">' +
         label +
         (Array.isArray(kind)
           ? "<select" +

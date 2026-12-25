@@ -1148,3 +1148,31 @@ body button.rgWeek {
 @media (prefers-reduced-motion: reduce) {
   .gain, .deList li, .deTotal { animation: none; }
 }
+
+/* ── 입력창: 버튼으로 고르기 (나무 칸) ── */
+.pickRow { margin: 0 0 12px; }
+.pickRow > span { display: block; margin-bottom: 4px; font-size: 14px; }
+.pickRow > div { display: grid; grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); gap: 5px; }
+.pickRow label { position: relative; margin: 0; }
+.modalBody .pickRow input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 0; opacity: 0; cursor: pointer; }
+.pickRow b {
+  display: grid; place-items: center; min-height: 40px; padding: 3px 2px 6px; text-align: center;
+  font-size: 14px; font-weight: normal; line-height: 1.15; word-break: keep-all; color: #4a2a18;
+  background: #fff3ce; border: 2px solid #85462c; border-radius: 3px; box-shadow: inset 0 -3px 0 #e8b370;
+}
+.pickRow input:checked + b { background: #ffd34d; border-color: #3b2418; box-shadow: inset 0 3px 0 #e0a83a; font-weight: bold; }
+.pickRow input:focus-visible + b { outline: 2px solid #2f7dd1; outline-offset: 1px; }
+.pickRow.days { margin-top: -6px; }
+/* 고른 것에 따라 필요한 칸만 보여요 */
+form .pickRow.days, form .f-other, form .f-timeSlot { display: none; }
+form:has([name="repeat"][value="week"]:checked) .pickRow.days,
+form:has([name="repeat"][value="etc"]:checked) .f-other,
+form:has([name="when"][value="time"]:checked) .f-timeSlot { display: block; }
+form .f-other, form .f-timeSlot { margin-top: -6px; }
+/* 큰 글자에서도 한 화면에 들어오게 여백 줄이기 */
+.pickRow { margin-bottom: 8px; }
+.pickRow > span { margin-bottom: 2px; line-height: 1.2; }
+.pickRow b { min-height: 36px; }
+form:has(.pickRow) > label { margin-bottom: 8px; }
+form:has(.pickRow) > details.more { margin: 2px 0 4px; padding: 0 10px; }
+.modalBody:has(.pickRow) form > .primary, .modalBody:has(.pickRow) > .danger { margin-block: 3px; padding-block: 5px; min-height: 40px; }

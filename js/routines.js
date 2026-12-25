@@ -157,60 +157,70 @@ async function moveDone(q, who) {
     await save(old, true);
   }
 }
+// 입력창의 "얼마나 자주" 버튼 (나머지 반복은 "그 밖에"를 누르면 나와요)
+const REPEAT = [["매일", "매일"], ["격일", "격일"], ["주간", "주 1회"], ["week", "요일 정하기"], ["하고 싶을 때", "하고 싶을 때"], ["etc", "그 밖에"]];
+const ETC = rules.filter((r) => !r.startsWith("매주 ") && !REPEAT.some((x) => x[0] === r));
 export function editTask(
   q = { type: "task", who: me, level: 1, rule: "매일" },
 ) {
-  const has = q.id && (done(q, 0) || done(q, 1));
-  const list = rules.map((r) => [r, ruleLabel(r)]);
+  const has = q.id && (done(q, 0) || done(q, 1)),
+    r = rule(q),
+    timed = !!q.timeSlot && q.timeSlot !== "-";
   form(
     q.id ? "집안일 수정" : "집안일 추가",
     q,
     [
-      ["title", "집안일 이름", "text", q.title, 'maxlength="60"'],
-      ["who", "담당자", names],
+      ["title", "", "text", q.title, 'maxlength="60" placeholder="무슨 일인가요? 예: 고양이 밥 주기" aria-label="집안일 이름"'],
+      ["who", "누가", { chips: names.map((n, i) => [i, n]), cols: 3 }],
+      [
+        "repeat",
+        "얼마나 자주",
+        { chips: REPEAT, cols: 3 },
+        r.startsWith("매주 ") ? "week" : ETC.includes(r) ? "etc" : r,
+      ],
+      ["wday", "", { chips: weekdays.map((d) => [d, d]), cols: 7, cls: "days" }, r.startsWith("매주 ") ? r.slice(-1) : "토"],
+      ["other", "", ETC.map((x) => [x, ruleLabel(x)]), ETC.includes(r) ? r : ETC[0]],
+      [
+        "when",
+        "언제쯤",
+        { chips: [["", "아무 때나"], ...ANCHORS.map((a) => [a[0], a[1].replace(/^\S+ /, "")]), ["time", "시각"]], cols: 4 },
+        q.anchor || (timed ? "time" : ""),
+      ],
+      ["timeSlot", "", "time", timed ? q.timeSlot : "", 'optional aria-label="시각"'],
+      // ── 안 건드려도 되는 것들은 "더 보기"에 ──
       [
         "place",
         "장소",
-        [["", q.id ? "이름 보고 자동 (" + PLACES.find((p) => p[0] === guessPlace(q.title))[1] + ")" : "이름 보고 자동"], ...PLACES.map((p) => [p[0], p[1]])],
+        [["", q.id ? "자동 (" + PLACES.find((p) => p[0] === guessPlace(q.title))[1] + ")" : "이름 보고 자동"], ...PLACES.map((p) => [p[0], p[1]])],
         q.place || "",
-      ],
-      ["level", "난이도", levels],
-      ["rule", "반복", list, rule(q)],
-      [
-        "anchor",
-        "언제 할까요",
-        [["", "시각으로 정하기 (아래)"], ...ANCHORS.map((a) => [a[0], a[1]])],
-        q.anchor || "",
-      ],
-      ["timeSlot", "기본 시각 (선택 · 위에서 '시각으로'일 때만)", "time", q.timeSlot, "optional"],
-      [
-        "firstStep",
-        "첫 걸음 (선택 · 30초면 되는 첫 동작)",
-        "text",
-        q.firstStep || "",
-        'optional maxlength="40" placeholder="' + esc(defaultStep(q.title)) + '"',
-      ],
-      [
-        "noWeekend",
-        "주말 설정",
-        ["기본 시각 또는 아래 시각", "주말 제외"],
-        q.weekend === "-" ? 1 : 0,
         "advanced",
       ],
       [
-        "weekend",
-        "주말 시각 (선택)",
-        "time",
-        q.weekend === "-" ? "" : q.weekend,
-        "optional advanced",
+        "firstStep",
+        "첫 걸음 (30초면 되는 첫 동작)",
+        "text",
+        q.firstStep || "",
+        'optional advanced maxlength="40" placeholder="' + esc(defaultStep(q.title)) + '"',
       ],
+      ["level", "난이도", levels, q.level ?? 1, "advanced"],
+      ["noWeekend", "주말에도", ["해요", "쉬어요"], q.weekend === "-" ? 1 : 0, "advanced"],
+      ["weekend", "주말 시각 (평일과 다를 때만)", "time", q.weekend === "-" ? "" : q.weekend, "optional advanced"],
       ...(q.step
         ? [["chain", "빨래 순서", ["독립 실행", "순서 유지"], 1, "advanced"]]
         : []),
     ],
     async (v) => {
+      v.rule = v.repeat === "week" ? "매주 " + v.wday : v.repeat === "etc" ? v.other : v.repeat;
+      // 시각을 고르고 비워 두면 "아무 때나"예요. 일상 사건을 고르면 원래 시각은 남겨 둬요
+      v.anchor = v.when === "time" ? "" : v.when;
+      if (v.when && v.when !== "time") v.timeSlot = q.timeSlot || "";
+      else if (!v.when) {
+        v.timeSlot = "";
+        v.weekend = "";
+      }
+      for (const k of ["repeat", "wday", "other", "when"]) delete v[k];
       // 반복은 완료 기록의 기간이 달라져서 그대로 막고, 담당은 완료 기록을 옮겨서 바꿔요
-      if (has && v.rule !== rule(q) && !(daily.includes(v.rule) && !q.freq))
+      if (has && v.rule !== r && !(daily.includes(v.rule) && !q.freq))
         throw Error("이미 완료한 일이에요. 반복을 바꾸려면 먼저 완료를 취소하세요.");
       const who = +v.who;
       if (has && who !== q.who && done(q, 0) !== done(q, 1))
@@ -219,7 +229,7 @@ export function editTask(
         v.noWeekend === "1" &&
         ["매주 일", "매주 토", "요청 금"].includes(v.rule)
       )
-        throw Error("주말 제외와 함께 사용할 수 없는 반복이에요.");
+        throw Error("주말에 쉬는 일은 토·일요일 반복으로 정할 수 없어요. '더 보기'에서 주말을 '해요'로 바꿔 주세요.");
       if (v.noWeekend === "1") v.weekend = "-";
       if (v.chain === "0") v.step = 0;
       delete v.chain;

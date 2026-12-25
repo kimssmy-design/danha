@@ -247,33 +247,25 @@ function babyDay(q) {
 export function quest(type, x) {
   if (type === "task") return editTask(x);
   x ??= { type, who: 3, freq: 0 };
+  // 반복·하는 날을 버튼 하나로 (값 = "주간 여부_하는 날")
+  const days = [["0_0", "매일"], ["0_4", "격일"], ["1_0", "주 1회"], ["0_1", "현우 집에 있는 날"], ["0_2", "현우 비번날"], ["0_3", "현우 근무날"]],
+    now = (x.freq ? 1 : 0) + "_" + (x.on || 0);
+  if (!days.some((d) => d[0] === now)) days.push([now, "지금 그대로"]);
   form(
-    "육아 퀘스트",
+    x.id ? "육아 퀘스트 수정" : "육아 퀘스트 추가",
     x,
     [
-      ["title", "이름 (3~5글자)", "text", x.title || "", 'maxlength="8" placeholder="예: 양치"'],
-      ["desc", "설명 (선택)", "text", x.desc || "", 'maxlength="30" placeholder="예: 양치 도와주기"'],
-      ["who", "담당", [...names, "누구든 (먼저 한 사람)"]],
-      ["freq", "반복", ["데일리", "주간"]],
-      [
-        "on",
-        "하는 날",
-        ["매일", "현우 집에 있는 날 (퇴근날·비번날)", "현우 비번날만", "현우 근무날만", "격일 (한 날 다음 날은 쉬어요)"],
-        x.on || 0,
-      ],
+      ["title", "", "text", x.title || "", 'maxlength="8" placeholder="이름 3~5글자 예: 양치" aria-label="이름"'],
+      ["who", "누가", { chips: [[3, "누구든"], ...names.map((n, i) => [i, n])], cols: 4 }],
+      ["days", "언제", { chips: days, cols: 3 }, now],
+      ["desc", "설명 (선택)", "text", x.desc || "", 'optional advanced maxlength="30" placeholder="예: 양치 도와주기"'],
     ],
     (v) => {
-      if (
-        (done(x, 0) || done(x, 1)) &&
-        (x.who !== +v.who || x.freq !== +v.freq)
-      )
+      const [freq, on] = v.days.split("_").map(Number);
+      delete v.days;
+      if ((done(x, 0) || done(x, 1)) && (x.who !== +v.who || x.freq !== freq))
         throw Error("완료를 먼저 취소해 주세요");
-      return save({
-        ...v,
-        who: +v.who,
-        freq: +v.freq,
-        on: +v.on,
-      });
+      return save({ ...v, who: +v.who, freq, on });
     },
     !done(x, 0) && !done(x, 1),
   );
