@@ -106,17 +106,6 @@ label,
 .rpg small {
   font-size: 12px;
 }
-.giftReady:before {
-  content: "";
-  display: inline-block;
-  width: 8px;
-  height: 8px;
-  margin-right: 5px;
-  background: #de3f27;
-  box-shadow:
-    inset 2px 2px #ff9271,
-    0 0 0 1px #753e18;
-}
 .market .rline {
   display: grid;
   grid-template-columns: 44px minmax(0, 1fr) 44px;

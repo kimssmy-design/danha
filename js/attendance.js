@@ -48,7 +48,7 @@ function trail(v = villageData()) {
 export function trailButton() {
   const t = trail();
   return t.open
-    ? ["발자국 찍기", "on giftReady"]
+    ? ["🐾 찍기", "on"]
     : ["🐾 " + t.n + "걸음", t.hit ? "mint" : ""];
 }
 

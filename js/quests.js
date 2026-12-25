@@ -17,6 +17,7 @@ import { target, levelOf, monday, shift, PASSES, familyGoal, familyCount, helps 
 import { sound, portrait } from "./village.js";
 import { arm } from "./levelup.js";
 import { restDay } from "./holiday.js";
+import { character } from "./rpg.js";
 import { actor as me, me as registered, data, save } from "./store.js";
 import { today, rows, stats, done, doneId, names } from "./game.js";
 import { btn, modal, dialog, tag, form, empty, emptyAction, esc, line } from "./ui.js";
@@ -80,7 +81,7 @@ function chip(p) {
 //  노랑 = 용돈 포인트 · 하늘 = 패스권 · 분홍 = 소원권
 //  지난 기록과 소원 목록은 아래 버튼 안에 (view: "" | "log" | "wish")
 const WISH_USE = (x, p) => "wishuse_" + x.id + "_" + p;
-function rewards(p, view = "") {
+export function rewards(p, view = "") {
   const a = stats(p),
     claim = pending(p),
     mine = p === registered;
@@ -200,8 +201,9 @@ function rewards(p, view = "") {
         : "") +
       "</section>" +
       '<div class="rwBtns">' +
-      btn("📜 지난 기록", () => rewards(p, "log")) +
-      (mine && p === 0 ? btn("✎ 소원 목록", () => rewards(p, "wish")) : "") +
+      (mine ? btn("🌱 성장", () => character(p)) : "") +
+      btn("📜 기록", () => rewards(p, "log")) +
+      (mine && p === 0 ? btn("✎ 소원", () => rewards(p, "wish")) : "") +
       "</div></div>",
   );
 }

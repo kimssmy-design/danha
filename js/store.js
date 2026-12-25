@@ -202,10 +202,6 @@ export async function save(row, remove = false, create = false) {
 }
 
 export let actor;
-export function switchActor() {
-  actor = 1 - actor;
-  refresh();
-}
 export function villageData() {
   return data.find((x) => x.c === "items" && x.id === "family-rpg") || {};
 }

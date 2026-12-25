@@ -1,22 +1,12 @@
 import { gem } from "./ui.js";
 import { attendance, trailButton } from "./attendance.js";
-import {
-  actor as p,
-  me,
-  switchActor,
-  villageData as state,
-  mutate,
-  data,
-  save,
-} from "./store.js";
+import { villageData as state, mutate, data } from "./store.js";
 import { village, level, balance, expansion, house } from "./house.js";
 import { rooms as roomDecor } from "./rooms.js";
-import { names, today, rows, stats, monday, done, shift, levelOf } from "./game.js";
-import { now } from "./mode.js";
-import { btn, modal, dialog, money, form, esc } from "./ui.js";
+import { names, today, rows, stats, levelOf } from "./game.js";
+import { btn, modal, money, form } from "./ui.js";
+import { rewards } from "./quests.js";
 import { CATEGORIES } from "./categories.js";
-import { worklist } from "./routines.js";
-import { portrait } from "./village.js";
 import { moodZone } from "./mood.js";
 export function panel() {
   return (
@@ -36,28 +26,16 @@ export function panel() {
     ) +
     // 집 그림 위에 먼지·설거지 소품이 떠 있어도 바로 들어갈 수 있게 따로 둔 버튼
     '<div class="homeGo">' +
-    btn("🏠 방 꾸미기", () => roomDecor(), "on") +
-    btn("🏪 마을 · 상점", () => village()) +
+    btn("🏠 꾸미기", () => roomDecor()) +
+    btn("🏪 상점", () => village()) +
+    btn(trailButton()[0], attendance, trailButton()[1]) +
     "</div>" +
     moodZone() +
-    '<div class="rline">' +
-    btn(names[p] + " 성장", character) +
-    btn(
-      trailButton()[0],
-      attendance,
-      trailButton()[1],
-    ) +
-    btn(names[1 - p] + " 전환", switchActor) +
-    "</div><small>기록 " +
-    names[me] +
-    " · 퀘스트 보상 " +
-    names[p] +
-    " · " +
-    esc(state()["title" + p] || "새싹") +
-    "</small></section>"
+    "</section>"
   );
 }
-function character() {
+// 성장 화면 (보상함의 "🌱 성장"에서 열어요)
+export function character(p) {
   const a = stats(p),
     d = rows("done").filter((x) => x.owner === p && !x.skip),
     count = (re) => d.filter((x) => re.test(x.title)).length;
@@ -73,52 +51,21 @@ function character() {
   ];
   const thresholds = [0, 10, 50, 100, 300, 500, 1000, 3000],
     ranks = ["새싹", "초보", "달인", "술사", "고수", "마스터", "전설", "신"];
-  const titles = [
-    "새싹",
-    ...[
-      [count(/설거지/), 100, "설거지의 신"],
-      [values[5], 50, "고양이의 선택을 받은 자"],
-      [values[4], 100, "환상의 짝꿍"],
-      [Object.keys(state().paid || {}).length, 1, "알뜰살뜰"],
-      [a.xp, 4900, "마을의 수호자"],
-    ]
-      .filter(([n, t]) => n >= t)
-      .map((x) => x[2]),
-  ];
   const html = ["살림", "경제", "육아", "요리", "협동", "집사"]
     .map((s, i) => {
       const n = values[i],
         k = thresholds.filter((t) => n >= t).length - 1;
-      for (let j = 1; j <= k; j++) titles.push(s + " " + ranks[j]);
       return `<div class="skill"><div><b>${s}력</b><span>${ranks[k]}</span></div>
         <progress aria-label="${s}력" style="--fill:${["#d85d70", "#d99b26", "#8864b9", "#e97636", "#498ddb", "#619148"][i]}" value="${n}" max="${thresholds[k + 1] || n}"></progress>
         <small>${n} / ${thresholds[k + 1] || "최고"}</small></div>`;
     })
     .join("");
-  const current = state()["title" + p] || "새싹";
-  const choose = () =>
-    modal(
-      "칭호 선택",
-      btn("◀ 성장 화면", character, "wide") +
-        titles
-          .map((t) =>
-            btn(
-              t,
-              async () => {
-                await mutate((v) => (v["title" + p] = t));
-                character();
-              },
-              (current === t ? "on " : "") + "wide",
-            ),
-          )
-          .join(""),
-    );
   modal(
     names[p] + " · Lv." + levelOf(p).level,
     `<section class="growthSheet"><div class="heroStats"><i class="sprite s${p}"></i>
     <div><strong>총 ${a.xp} XP</strong><progress aria-label="레벨 진행" value="${levelOf(p).into}" max="${levelOf(p).need}"></progress>
     <small>다음 레벨까지 ${levelOf(p).need - levelOf(p).into} XP</small><div>용돈 ${a.coins} 포인트 · 패스 ${a.tickets}/5</div></div></div>
-    <div class="skills">${html}</div>${btn("칭호 · " + esc(current) + "  ▸", choose, "wide")}</section>`,
+    <div class="skills">${html}</div>${btn("‹ 보상함", () => rewards(p), "wide")}</section>`,
   );
 }
 const cats = ["전체", ...CATEGORIES];
