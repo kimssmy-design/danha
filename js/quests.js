@@ -66,6 +66,10 @@ function chip(p) {
       // 현우는 목표·패스 없이 "이번 주 도와준 일"만 (0이면 숫자 대신 하트만)
       (p === 1 ? "♥ 도움" + (helps() ? " " + helps() : "") : "패스 " + tickets + "/" + PASSES) +
       "</small>" +
+      // 선영 칩: 이번 주 소원까지 (현우 도움 포함, 채우면 ✓)
+      (p === 0
+        ? '<small class="phase">🎁 ' + familyCount() + "/" + familyGoal() + (familyCount() >= familyGoal() ? " ✓" : "") + "</small>"
+        : "") +
       // 현우 칩: 지금 근무 상태 (🚒 근무 중 등)
       (p === 1 && phase()
         ? '<small class="phase">' + PHASE[phase()].slice(0, 2).join(" ") + "</small>"
@@ -244,14 +248,6 @@ export function dashboard() {
       .map((t) => "<span>" + t + "</span>")
       .join("") +
     "</p>" +
-    // 선영의 주간 목표 (현우 도움 포함): 채우면 나에게 주는 소원
-    btn(
-      (familyCount() >= familyGoal() ? "🎁 소원 확정! " : "🎁 이번 주 ") +
-        familyCount() + "/" + familyGoal() +
-        (helps() ? " · ♥현우 " + helps() : "") + " ›",
-      () => rewards(me),
-      "wide " + (familyCount() >= familyGoal() ? "mint" : ""),
-    ) +
     lastWish() +
     (pending(1 - registered)
       ? btn("용돈 신청 도착 · 확인", () => rewards(1 - registered), "wide on")
