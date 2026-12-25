@@ -75,12 +75,11 @@ function chip(p) {
     "chip p" + p + (p === me ? " me" : ""),
   );
 }
-// 보상함: 레트로 게임의 "지갑" 화면
-//  맨 위 = 용돈 포인트(가장 크게) + 5만 원까지 게이지
-//  가운데 = 이번 주 패스 · 소원 쿠폰 (쿠폰 모양)
-//  아래 = 기록은 탭으로 나눠 4개씩만 (창이 길어지지 않게)
+// 보상함: 한 줄에 하나씩, 뜻까지 바로 보이게
+//  노랑 = 용돈 포인트 · 하늘 = 패스권 · 분홍 = 소원권
+//  지난 기록과 소원 목록은 아래 버튼 안에 (view: "" | "log" | "wish")
 const WISH_USE = (x, p) => "wishuse_" + x.id + "_" + p;
-function rewards(p, tab = 0) {
+function rewards(p, view = "") {
   const a = stats(p),
     claim = pending(p),
     mine = p === registered;
@@ -97,7 +96,7 @@ function rewards(p, tab = 0) {
   };
   const card = (x = { type: "card", owner: registered }) =>
     form("나에게 주는 상", x, [["title", "상 (예: 혼자 카페 1시간, 갖고 싶던 것)"]], (v) => save(v));
-  const again = () => rewards(p, tab);
+  const again = () => rewards(p, view);
   // ── 용돈 포인트 ──
   const pts = a.coins,
     goal = 1000,
@@ -116,66 +115,93 @@ function rewards(p, tab = 0) {
     : mine && pts >= goal
       ? btn("💸 5만 원으로 바꾸기", () =>
           act({ c: "claims", owner: p, time: now(), status: "대기", date: today() }), "on rwPay")
-      : '<p class="rwNote">' + (goal - (pts % goal)).toLocaleString() + "P 더 모으면 5만 원 🎉</p>";
-  // ── 소원 쿠폰: 둘 다 주간 목표를 채운 주마다 한 장씩 ──
+      : "";
+  // ── 소원권: 선영이 주간 목표를 채운 주마다 한 장씩 ──
   const wishes = rows("wish").sort((x, y) => y.time - x.time);
   const coupon = wishes.find((x) => x.wishes?.[p] !== null && !rows("wishuse").some((u) => u.id === WISH_USE(x, p)));
   const coupons = wishes.filter((x) => x.wishes?.[p] !== null && !rows("wishuse").some((u) => u.id === WISH_USE(x, p))).length;
-  const couponHTML = coupon
-    ? '<div class="rwCoupon"><b>🎫 소원 쿠폰' + (coupons > 1 ? " ×" + coupons : "") + "</b><span>" +
-      esc(coupon.wishes?.[p] || "원하는 소원 하나") +
-      "</span><small>나에게 주는 상 · " + esc(coupon.date.slice(5)) + " 주</small>" +
-      (mine
-        ? btn("사용했어요 ✓", async () => {
-            await save({ id: WISH_USE(coupon, p), type: "wishuse", owner: p, date: today(), time: now() });
-            again();
-          }, "rwUse")
-        : "") +
-      "</div>"
-    : '<div class="rwCoupon empty"><b>🎫 소원 쿠폰</b><small>' +
-      (p === 1 ? "현우는 목표 없이 도와주기만 해요 ♥" : "이번 주 " + familyGoal() + "건 채우면 생겨요") +
-      "</small></div>";
-  // ── 아래 탭: 기록 4개씩 ──
-  const TABS = ["최근 완료", "용돈·소원", mine && p === 0 ? "내 소원 카드" : ""].filter(Boolean);
-  const listOf = [
-    () =>
-      rows("done")
-        .filter((v) => v.owner === p)
-        .sort((x, y) => y.time - x.time)
-        .slice(0, 4)
-        .map((v) => "<li><span>" + esc(v.date.slice(5)) + " " + esc(v.title || "퀘스트") + "</span><b>" + (v.skip ? "패스" : "+" + v.xp + "XP") + "</b></li>")
-        .join("") || "<li>아직 완료한 일이 없어요</li>",
-    () =>
-      data
-        .filter((x) => (x.owner === p && ["claims", "weeks"].includes(x.c)) || (x.c === "items" && x.type === "wish"))
-        .sort((x, y) => y.time - x.time)
-        .slice(0, 4)
-        .map((x) =>
-          "<li><span>" + esc(x.date.slice(5)) + " " +
-          (x.type === "wish" ? "🎫 소원: " + esc(x.wishes?.[p]) : x.c === "weeks" ? "(이전 규칙) " + esc(x.title) : "💸 5만 원 " + esc(x.status)) +
-          "</span></li>")
-        .join("") || "<li>아직 기록이 없어요</li>",
-    () =>
-      rows("card")
-        .filter((x) => x.owner === registered)
-        .slice(0, 3)
-        .map((x) => "<li>" + btn("🎫 " + esc(x.title), () => card(x), "plain") + "</li>")
-        .join("") + "<li>" + btn("＋ 소원 카드 추가", () => card(), "plain") + "</li>",
-  ];
+  // ── 지난 기록 · 소원 목록 (버튼 안) ──
+  const li = (l, f, none) => '<ul class="rwList">' + (l.map((x) => "<li>" + f(x) + "</li>").join("") || "<li>" + none + "</li>") + "</ul>",
+    back = btn("‹ 보상함", () => rewards(p), "wide");
+  if (view === "log")
+    return modal(
+      names[p] + " · 지난 기록",
+      '<div class="rwBox"><h3>용돈 · 소원</h3>' +
+        li(
+          data
+            .filter((x) => (x.owner === p && ["claims", "weeks"].includes(x.c)) || (x.c === "items" && x.type === "wish" && x.wishes?.[p] !== null))
+            .sort((x, y) => y.time - x.time)
+            .slice(0, 4),
+          (x) =>
+            "<span>" + esc(x.date.slice(5)) + " " +
+            (x.type === "wish" ? "🎁 소원: " + esc(x.wishes?.[p]) : x.c === "weeks" ? "(이전 규칙) " + esc(x.title) : "💸 5만 원 " + esc(x.status)) +
+            "</span>",
+          "아직 기록이 없어요",
+        ) +
+        "<h3>최근 한 일</h3>" +
+        li(
+          rows("done").filter((v) => v.owner === p).sort((x, y) => y.time - x.time).slice(0, 5),
+          (v) => "<span>" + esc(v.date.slice(5)) + " " + esc(v.title || "퀘스트") + "</span><b>" + (v.skip ? "패스" : "+" + v.xp + "XP") + "</b>",
+          "아직 완료한 일이 없어요",
+        ) +
+        back +
+        "</div>",
+    );
+  if (view === "wish")
+    return modal(
+      "소원 목록",
+      '<div class="rwBox"><p class="rwHint">여기 적어 둔 것 중 하나가 소원권에 뽑혀요.</p>' +
+        li(
+          rows("card").filter((x) => x.owner === registered),
+          (x) => btn("🎁 " + esc(x.title), () => card(x), "plain"),
+          "아직 없어요. 갖고 싶던 것이나 하고 싶은 걸 적어 보세요",
+        ) +
+        btn("＋ 소원 추가", () => card(), "primary") +
+        back +
+        "</div>",
+    );
+  const week = familyCount(),
+    wGoal = familyGoal(),
+    gauge = (n, cls = "") => '<div class="rwGauge ' + cls + '"><i style="width:' + Math.min(100, Math.round(n)) + '%"></i></div>',
+    count = (n, unit) => '<span class="rwN"><strong>' + n + "</strong>" + unit + "</span>";
   modal(
     names[p] + " · 보상함",
     '<div class="rwBox">' +
-      '<div class="rwWallet"><small>용돈 포인트</small><b>💰 ' + pts.toLocaleString() + '<i>P</i></b>' +
-      '<div class="rwGauge"><i style="width:' + pct + '%"></i><span>' + (ready ? "5만 원 " + ready + "번 바꿀 수 있어요" : pts + " / 1,000P = 5만 원") + "</span></div>" +
-      payBtn +
-      "</div>" +
-      '<div class="rwRow"><div class="rwTicket"><b>🎟 이번 주 패스</b><span>' + "■".repeat(a.tickets) + "□".repeat(Math.max(0, PASSES - a.tickets)) + "</span><small>" + a.tickets + " / " + PASSES + "장 · 월요일 새로</small></div>" +
-      couponHTML +
-      "</div>" +
-      '<div class="rwTabs">' +
-      TABS.map((t, i) => btn(t, () => rewards(p, i), i === tab ? "on" : "")).join("") +
-      '</div><ul class="rwList">' + listOf[tab]() + "</ul>" +
-      "</div>",
+      // 용돈
+      '<section class="rwCard gold"><div class="rwHead"><i class="rwIcon coin" aria-hidden="true"></i><div><small>용돈 포인트</small><b class="rwBig' + (pts > 999 ? " long" : "") + '">' + pts.toLocaleString() + "<i>P</i></b></div>" +
+      '<p class="rwLeft">' + (ready ? "5만 원<b>" + ready + "번 가능</b>" : "5만 원까지<b>" + (goal - pts) + "P</b>") + "</p></div>" +
+      gauge(pct) + payBtn +
+      "</section>" +
+      // 패스권: 남은 표는 하늘색, 쓴 표는 점선 "씀"
+      '<section class="rwCard blue"><div class="rwHead"><i class="rwIcon pass" aria-hidden="true"><s>»</s></i><div><b>패스권</b><small>힘든 집안일 건너뛰기</small></div>' +
+      count(a.tickets, "장 남음") + "</div>" +
+      '<div class="rwPasses" aria-hidden="true">' +
+      Array.from({ length: PASSES }, (_, i) => (i < a.tickets ? "<u>패스</u>" : '<u class="x">씀</u>')).join("") +
+      '</div><small class="rwFoot">월요일마다 ' + PASSES + "장으로 다시 채워져요</small></section>" +
+      // 소원권
+      '<section class="rwCard pink"><div class="rwHead"><i class="rwIcon gift" aria-hidden="true">🎁</i><div><b>소원권</b><small>' +
+      (p === 0 ? "한 주 " + wGoal + "건 채우면 1장" : "목표 없이 도와주기만 해요 ♥") +
+      "</small></div>" + (p === 0 || coupons ? count(coupons, "장") : "") + "</div>" +
+      (coupon
+        ? '<div class="rwGot"><b>' + esc(coupon.wishes?.[p] || "원하는 소원 하나") + "</b>" +
+          (mine
+            ? btn("이뤘어요 ✓", async () => {
+                if (!confirm("소원을 이뤘나요? 소원권 1장을 써요.")) return;
+                await save({ id: WISH_USE(coupon, p), type: "wishuse", owner: p, date: today(), time: now() });
+                again();
+              }, "on")
+            : "") +
+          "</div>"
+        : "") +
+      (p === 0
+        ? gauge((100 * week) / wGoal, "pink") +
+          '<small class="rwFoot">이번 주 ' + week + "/" + wGoal + (week >= wGoal ? " ✓ 월요일에 새 소원이 와요" : "") + "</small>"
+        : "") +
+      "</section>" +
+      '<div class="rwBtns">' +
+      btn("📜 지난 기록", () => rewards(p, "log")) +
+      (mine && p === 0 ? btn("✎ 소원 목록", () => rewards(p, "wish")) : "") +
+      "</div></div>",
   );
 }
 export function questJump(draw) {
