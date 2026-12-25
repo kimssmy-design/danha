@@ -75,7 +75,7 @@ function inventory() {
     ...(state().stamp ? [60] : []),
   ];
 }
-const icon = (id) => {
+export const icon = (id) => {
   const fp = findPiece(id);
   if (fp) return picture(fp, tier(state(), fp));
   if (id >= 40) {
@@ -261,7 +261,7 @@ export function decorate(room = 0, id = null) {
           ? findPiece(id).name + " " + tier(v, findPiece(id)) + "단계 · 터치하거나 끌어 놓으세요"
           : (goods[Math.floor(id / 5)] ||
             extras[Math.floor(id / 5) - 8] ||
-            "출석 발자국") +
+            "발자국 장식") +
           " " +
           ((id % 5) + 1) +
           "단계 · 터치하거나 끌어 놓으세요") +

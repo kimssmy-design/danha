@@ -31,7 +31,7 @@ const freeDay = (d) => dayTags(d).some((t) => t[2] === "free");
 // 그날 새로 할 집안일인지 (주간·정기 일은 시작하는 날에만 세요)
 function onThe(q, d) {
   const r = q.rule || (q.freq ? "주간" : "매일");
-  if (r === "주간" || r === "요청 금") return false;
+  if (r === "주간" || r === "요청 금" || r === "하고 싶을 때") return false;
   if (r === "격일") {
     // 앞날은 오늘을 기준으로 하루씩 번갈아 셈해요
     const gap = Math.round((Date.parse(d) - Date.parse(today())) / 86400000);

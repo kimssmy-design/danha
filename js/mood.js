@@ -6,7 +6,7 @@
 // "오늘은 쉬기" 표시와 "기록 목표" 설정, 두 가지뿐이에요.
 // 코인 벌칙이나 추가 보상은 없어요.
 // ─────────────────────────────────────────────────────────────
-import { worklist, complete, slot } from "./routines.js";
+import { worklist, complete, slot, optional } from "./routines.js";
 import { today, rows, done, monday, shift, names, writers } from "./game.js";
 import { actor, data, save } from "./store.js";
 import { now } from "./mode.js";
@@ -108,6 +108,7 @@ function lastDay(q, d) {
 //  · 데일리: 예정 시각 + 60분, 시각이 없으면 저녁 8시
 //  · 정기: 기간 마지막 날 저녁 8시
 export function deadline(q, d = today()) {
+  if (optional(q)) return Infinity; // 하고 싶을 때 하는 일은 밀리지 않아요
   if (q.freq) return at(lastDay(q, d), "20:00");
   // 일상 사건에 묶은 일은 시각으로 재촉하지 않아요: 저녁 9시까지 여유 (재우고 하는 일은 밀리지 않아요)
   if (q.anchor) return at(d, q.anchor === "sleep" ? "23:59" : "21:00");
@@ -139,7 +140,7 @@ export function status() {
   let level = !mine.length ? 0 : hours >= 4 || mine.length >= 3 ? 3 : hours >= 2 || mine.length >= 2 ? 2 : 1;
   // 현우 근무날엔 선영 혼자 육아 중이라 고양이가 서운해하는 데까지만 (삐치지 않아요)
   if (p === 0 && phase() === "duty") level = Math.min(level, 1);
-  const myList = list.filter((q) => q.who === p || q.who === 2);
+  const myList = list.filter((q) => (q.who === p || q.who === 2) && !optional(q));
   const clear = myList.length > 0 && myList.every((q) => done(q, p)) && !late.length;
   return { late, mine, props, level, clear, all: list };
 }
@@ -162,7 +163,7 @@ export function energyOf(p = actor) {
 export const ENERGY = { rest: "쉬기", light: "조금만", normal: "보통" };
 // 그 사람이 "조금만"으로 접어 둔 일인지 (p를 안 주면 둘 중 누구라도)
 export function folded(q, p) {
-  if (q.freq || q.type !== "task") return false;
+  if (q.freq || q.type !== "task" || optional(q)) return false;
   return (p == null ? [0, 1] : [p]).some((o) => {
     const e = energyOf(o);
     return e.mode === "light" && (q.who === o || q.who === 2) && !e.keep.includes(q.id);

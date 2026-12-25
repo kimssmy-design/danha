@@ -196,7 +196,7 @@ const didOn = (q, d) =>
   );
 // 매일·평일 집안일이 최근 3번 연속 안 됐고, 그 전 30일 안에는 한 적이 있는 경우
 export function avoided(q) {
-  if (q.type !== "task" || q.freq || q.step) return false;
+  if (q.type !== "task" || q.freq || q.step || q.rule === "하고 싶을 때") return false;
   const no = data.find((x) => x.c === "items" && x.id === "splitno_" + q.id);
   if (no && no.until >= today()) return false;
   const days = [];

@@ -62,7 +62,7 @@ export async function connect(register, draw, error) {
           if (s.metadata.fromCache) return;
           loaded.add(c);
         } else if (!s.docChanges().length) return; // 내용 변화 없는 알림은 건너뛰기
-        cache[c] = s.docs.map((d) => ({ ...d.data(), id: d.id, c }));
+        cache[c] = keepPending(c, s.docs.map((d) => ({ ...d.data(), id: d.id, c })));
         if (loaded.size === collections.length) {
           data = Object.values(cache).flat();
           safeDraw();
@@ -95,6 +95,33 @@ function safeDraw() {
     }
   }
 }
+// ── 아직 서버 목록에 안 나타난 내 저장 ──
+// 다른 기록의 소식이 먼저 오면 방금 한 체크가 화면에서 풀려 보이던 문제를 막아요.
+// 서버 목록에 내 기록이 보이거나, 저장이 끝나고 10초가 지나면 지워요.
+const pending = new Map(), // "c/id" → { v: 기록 또는 null(삭제), until }
+  sending = new Map(); // "c/id" → 저장 중인 약속
+function hold(c, id, v) {
+  const p = { v, until: Infinity };
+  pending.set(c + "/" + id, p);
+  return {
+    ok: () => (p.until = Date.now() + 10000),
+    drop: () => pending.get(c + "/" + id) === p && pending.delete(c + "/" + id),
+  };
+}
+function keepPending(c, list) {
+  for (const [key, p] of pending) {
+    if (!key.startsWith(c + "/")) continue;
+    const id = key.slice(c.length + 1),
+      seen = list.find((x) => x.id === id);
+    if (Date.now() > p.until || (p.v && seen && (seen.revision || 0) >= (p.v.revision || 0)))
+      pending.delete(key);
+    else {
+      list = list.filter((x) => x !== seen);
+      if (p.v) list.push({ ...p.v, id, c });
+    }
+  }
+  return list;
+}
 // 서버 확인을 기다리지 않고 내 기기 화면에 먼저 반영 (가족 공유 모드)
 function patch(c, id, v) {
   if (!cache[c]) return;
@@ -122,11 +149,16 @@ export async function save(row, remove = false, create = false) {
   const ref = F.doc(db, c, id);
   // 내 화면 먼저 바꾸고(바로 반영), 서버 저장은 뒤에서. 실패하면 원래대로 되돌려요.
   if (remove) {
-    const old = cache[c]?.find((x) => x.id === id);
+    const old = cache[c]?.find((x) => x.id === id),
+      p = hold(c, id, null);
     patch(c, id, null);
     try {
+      // 체크가 아직 저장 중이면 끝난 뒤에 지워요 (취소한 체크가 되살아나지 않게)
+      await sending.get(c + "/" + id)?.catch(() => {});
       await F.deleteDoc(ref);
+      p.drop();
     } catch (e) {
+      p.drop();
       if (old) patch(c, id, old);
       throw e;
     }
@@ -138,17 +170,27 @@ export async function save(row, remove = false, create = false) {
     // 완료 체크: 서버 확인(트랜잭션)을 기다리지 않고 화면에 바로 반영해요.
     // 다른 기기에서 이미 처리했으면 그 기록이 그대로 남고, 다른 오류면 되돌려요.
     if (cache[c]?.some((x) => x.id === id)) throw Error("이미 처리됐어요");
+    const p = hold(c, id, v),
+      key = c + "/" + id;
     patch(c, id, v);
+    const job = F.runTransaction(db, async (t) => {
+      if ((await t.get(ref)).exists()) throw Error("이미 처리됐어요");
+      t.set(ref, v);
+    });
+    sending.set(key, job);
     try {
-      await F.runTransaction(db, async (t) => {
-        if ((await t.get(ref)).exists()) throw Error("이미 처리됐어요");
-        t.set(ref, v);
-      });
+      await job;
+      p.ok();
     } catch (e) {
-      if (e.message !== "이미 처리됐어요") {
-        patch(c, id, null);
-        throw e;
+      if (e.message === "이미 처리됐어요") {
+        p.ok();
+        return "dup"; // 다른 기기가 먼저 했어요 → 추가 보상 없음
       }
+      p.drop();
+      patch(c, id, null);
+      throw e;
+    } finally {
+      if (sending.get(key) === job) sending.delete(key);
     }
     return;
   }
@@ -193,7 +235,10 @@ export async function mutate(change) {
       t.set(ref, v);
       return v;
     });
-    if ((villageData().revision || 0) < result.revision) return patch(c, id, result);
+    if ((villageData().revision || 0) < result.revision) {
+      hold(c, id, result).ok();
+      return patch(c, id, result);
+    }
   }
   refresh();
 }

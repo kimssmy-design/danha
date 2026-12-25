@@ -84,7 +84,7 @@ function testMenu() {
 function help() {
   modal(
     "사용법 · " + mode,
-    '<div class="quick"><p>✅ 체크하면 완료 · 제목을 누르면 수정</p><p>🏡 집에서 상점과 꾸미기를 열어요.</p><p>🎁 출석은 등록한 사람 기준이에요.</p></div>' +
+    '<div class="quick"><p>✅ 체크하면 완료 · 제목을 누르면 수정</p><p>🏡 집에서 상점과 꾸미기를 열어요.</p><p>🐾 작은 일 하나면 발자국이 찍혀요. 쉬어도 이어져요.</p></div>' +
       (installed() || testing
         ? ""
         : btn("홈 화면에 설치", install, "wide primary")) +

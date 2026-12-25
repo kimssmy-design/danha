@@ -1,5 +1,5 @@
 import { gem } from "./ui.js";
-import { attendance, visited } from "./attendance.js";
+import { attendance, trailButton } from "./attendance.js";
 import {
   actor as p,
   me,
@@ -43,9 +43,9 @@ export function panel() {
     '<div class="rline">' +
     btn(names[p] + " 성장", character) +
     btn(
-      visited() ? "출석 완료" : "선물 받기",
+      trailButton()[0],
       attendance,
-      visited() ? "mint" : "on giftReady",
+      trailButton()[1],
     ) +
     btn(names[1 - p] + " 전환", switchActor) +
     "</div><small>기록 " +

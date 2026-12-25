@@ -1,7 +1,7 @@
 // "지금 하나만": 할 일이 길게 나열되면 고르다 지치니까, 지금 할 일 하나만 골라 보여줘요.
 // 고르는 순서: 밀린 일 → 곧 할 시각인 일 → 데일리 → 평소 짧게 끝나는 일 → 원래 순서
 // "다른 거"를 눌러도 불이익은 없어요. (넘긴 일은 앱을 다시 열면 다시 후보가 돼요)
-import { worklist, slot } from "./routines.js";
+import { worklist, slot, optional } from "./routines.js";
 import { done } from "./game.js";
 import { status, energyOf, folded } from "./mood.js";
 import { usual } from "./start.js";
@@ -42,7 +42,7 @@ export function candidates(p, ignoreFold = false) {
       return {
         q,
         key: [
-          li >= 0 ? li : 99, // 밀린 일 먼저
+          li >= 0 ? li : optional(q) ? 100 : 99, // 밀린 일 먼저, 하고 싶을 때 하는 일은 맨 뒤
           !q.freq && t <= m + 60 ? t : 9999, // 곧 할 시각
           q.freq ? 1 : 0, // 데일리 먼저
           usual(q) || 15, // 평소 짧은 일 먼저

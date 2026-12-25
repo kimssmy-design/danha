@@ -1,33 +1,70 @@
 import { gem } from "./ui.js";
-import { me, actor as player, villageData, mutate, save } from "./store.js";
+import { data, me, actor as player, villageData, mutate, save } from "./store.js";
 import { today, shift, names, rows, done, monday } from "./game.js";
 import { now } from "./mode.js";
 import { btn, modal } from "./ui.js";
-import { worklist } from "./routines.js";
+import { worklist, optional } from "./routines.js";
+import { folded } from "./mood.js";
 import { balance } from "./house.js";
-// 주간 도장판: 이번 주(월~일)에 들어온 날마다 도장 1개, 5개면 완성.
-// 연속이 아니어도 돼요. 하루 빠져도 손해 없이 이어서 찍어요.
-const gifts = [3, 4, 5, 7, 15];
-const board = () => {
-  const last = villageData()["visit" + me],
-    week = monday(today()),
-    hit = last?.day === today();
-  // 예전 연속 출석 기록(week 없음)은 새 판으로 시작
-  const count = last?.week === week ? last.n : hit ? 1 : 0;
-  return { hit, count, full: count >= gifts.length, week };
-};
-export const visited = () => {
-  const b = board();
-  return b.hit || b.full;
-};
+// ── 발자국 길: 초기화 없이 계속 이어지는 출석 ──
+// 작은 행동 하나(집안일·육아 체크, 5분 시작)를 한 날이나 "쉬는 날"을 고른 날마다 발자국 1개.
+// 빠진 날은 세지도 보여주지도 않아요. 깜빡하고 못 받은 발자국도 다음에 한꺼번에 받아요.
+// 기록: items/family-rpg 의 trail0 / trail1 = { day: 마지막 발자국 날, n: 모은 수 }
+const STEP = 3, // 발자국마다
+  EVERY = 5,
+  MILE = 10, // 5개마다 한 번 더
+  BACK = 5; // 3일 이상 쉬고 돌아온 날
+const gap = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 86400000);
+function trail(v = villageData()) {
+  const day = today(),
+    old = v["visit" + me];
+  // 처음 바뀌는 날: 예전 도장판에 찍은 도장을 발자국으로 이어 받아요
+  const t = v["trail" + me] || { day: old?.day || "", n: old?.n || 0 },
+    from = t.day || shift(day, -1);
+  const days = new Set();
+  for (const x of data) {
+    if (x.c !== "items") continue;
+    if ((x.type === "done" && !x.skip) || x.type === "start") {
+      if (x.owner === me) days.add(x.date);
+    } else if (x.id.startsWith("mood_rest_") && x.id.endsWith("_" + me)) days.add(x.id.slice(10, 20));
+  }
+  const open = [...days].filter((d) => d > from && d <= day).sort();
+  let last = t.day,
+    n = t.n,
+    gems = 0,
+    back = false;
+  for (const d of open) {
+    n++;
+    gems += STEP + (n % EVERY ? 0 : MILE);
+    if (last && gap(last, d) > 3) {
+      gems += BACK;
+      back = true;
+    }
+    last = d;
+  }
+  return { n: t.n, next: n, last, open: open.length, gems, back, hit: t.day === day };
+}
+// 홈 버튼: [문구, 모양]
+export function trailButton() {
+  const t = trail();
+  return t.open
+    ? ["발자국 찍기", "on giftReady"]
+    : ["🐾 " + t.n + "걸음", t.hit ? "mint" : ""];
+}
 
 function bonus(f, day, p) {
-  const tasks = worklist().filter(
-    (q) => q.freq === f && [p, 2].includes(q.who),
+  // 한 일은 모두 세고(하고 싶을 때 하는 일·패스 포함), 기준은 "꼭 할 일"의 70%만.
+  // 할 일이 아무리 많아도 하루 5개 · 한 주 3개면 충분해요
+  const tasks = worklist().filter((q) => {
+    if (q.freq !== f || ![p, 2].includes(q.who)) return false;
+    const hit = done(q, p);
+    return !hit || !f || hit.date >= monday(day); // 지난주에 끝낸 매달·분기 일은 빼요
+  });
+  const must = tasks.filter(
+    (q) => !optional(q) && q.rule !== "여유 있는 날" && !folded(q, p),
   );
-  // 패스한 일도 함께 세요. 전부가 아니라 70%만 채우면 보너스 (완벽하지 않아도 충분해요)
   const count = tasks.filter((q) => done(q, p)).length,
-    need = Math.ceil(tasks.length * 0.7);
+    need = Math.max(1, Math.min(f ? 3 : 5, Math.ceil(must.length * 0.7)));
   const id = ["bonus", p, f, f ? monday(day) : day].join("_");
   const paid = rows("bonus").some((x) => x.id === id);
   // 보석은 이 "충분히 했어요" 보너스로만 받아요.
@@ -46,10 +83,9 @@ function bonus(f, day, p) {
     '<div class="bonusRow"><div><strong>' +
     (f ? "주간" : "오늘") +
     " 집안일</strong> " +
-    count +
+    Math.min(count, need) +
     "/" +
     need +
-    (tasks.length > need ? '<small class="of"> (전체 ' + tasks.length + ")</small>" : "") +
     "<small>" +
     xp +
     " XP　" +
@@ -68,58 +104,42 @@ function bonus(f, day, p) {
 export function attendance() {
   const day = today(),
     who = me,
-    { hit, count, full, week } = board();
-  const n = hit || full ? count : count + 1,
-    prize = gifts[n - 1];
-  const grid = gifts
-    .map((x, i) => {
-      const claimed = i < count,
-        current = !hit && !full && i === count;
-      return (
-        '<div class="stamp ' +
-        (claimed ? "collected" : current ? "available" : "") +
-        '"><span>' +
-        (current ? "오늘" : i + 1 + "번째") +
-        "</span><strong>" +
-        (claimed ? "✓" : gem) +
-        " +" +
-        x +
-        "</strong>" +
-        (i === gifts.length - 1 ? "<small>발자국 장식</small>" : "") +
-        "</div>"
-      );
-    })
-    .join("");
+    t = trail(),
+    // 지금 걷고 있는 5칸
+    base = Math.floor(Math.max(0, t.open ? t.n : t.n - 1) / EVERY) * EVERY;
+  const grid = Array.from({ length: EVERY }, (_, i) => {
+    const k = base + i + 1,
+      state = k <= t.n ? "collected" : k <= t.next ? "available" : "";
+    return (
+      '<div class="stamp ' + state + '"><span>' + k + "</span><strong>" +
+      (state === "collected" ? "🐾" : gem + "+" + (STEP + (k % EVERY ? 0 : MILE))) +
+      "</strong></div>"
+    );
+  }).join("");
   async function claim() {
     if (who !== me || day !== today()) return attendance();
     await mutate((v) => {
-      const last = v["visit" + who];
-      if (last?.day === day) throw Error("이미 출석했어요");
-      const done = last?.week === week ? last.n : 0;
-      if (done >= gifts.length) throw Error("이번 주 도장판을 다 채웠어요");
-      v["visit" + who] = { day, n: done + 1, week };
-      if (done + 1 === gifts.length) v.stamp = true;
-      v.credit = (v.credit || 0) + gifts[done];
+      const now = trail(v);
+      if (!now.open) throw Error("이미 받은 발자국이에요");
+      v["trail" + who] = { day: now.last, n: now.next };
+      if (now.next >= EVERY) v.stamp = true;
+      v.credit = (v.credit || 0) + now.gems;
     });
     attendance();
   }
-  const title = hit ? "출석 완료" : full ? "이번 주 완성!" : "오늘의 선물";
+  const left = EVERY - (t.next % EVERY);
   modal(
-    "출석 보상",
+    "발자국 길",
     '<div class="rewardTop"><div class="treasure ' +
-      (hit ? "opened" : "") +
+      (t.hit && !t.open ? "opened" : "") +
       '"></div><div><small>' +
       names[me] +
-      " · 이번 주 도장 " +
-      n +
-      "/" +
-      gifts.length +
-      "</small><h3>" +
-      title +
+      " · 모은 발자국 " +
+      t.n +
+      "개</small><h3>" +
+      (t.back ? "다시 와서 반가워!" : t.open ? "발자국 도착!" : t.hit ? "오늘도 한 걸음" : "천천히 한 걸음") +
       "</h3><b>" +
-      gem +
-      " +" +
-      (prize || 0) +
+      (t.open ? gem + " +" + t.gems : "") +
       "</b></div><small>보유<br>" +
       gem +
       " " +
@@ -127,16 +147,20 @@ export function attendance() {
       '</small></div><div class="weekGifts">' +
       grid +
       "</div>" +
-      (full
-        ? '<div class="received">✓ 이번 주 도장판 완성! 월요일에 새 판이 열려요</div>'
-        : hit
-          ? '<div class="received">✓ 다음에 들어오면 보석 ' + gifts[count] + "개</div>"
-          : btn("보석 " + prize + "개 받기", claim, "wide takeGift")) +
+      (t.open
+        ? btn((t.open > 1 ? "발자국 " + t.open + "개 · " : "") + "보석 " + t.gems + "개 받기", claim, "wide takeGift")
+        : '<div class="received">' +
+          (t.hit
+            ? "✓ " + left + "걸음 더 가면 보석 " + MILE + "개 더!"
+            : "집안일 하나나 ▶ 5분이면 찍혀요") +
+          "</div>") +
       '<div class="bonusHead">' +
       names[player] +
       " · 완료 보너스</div>" +
       bonus(0, day, player) +
       bonus(1, day, player) +
-      "<details><summary>보상 조건</summary><p>열린 담당 집안일의 70%(패스 포함)만 해도 받아요. 도장은 이번 주에 들어온 날마다 1개씩, 연속이 아니어도 괜찮아요. 보석은 가족이 함께 써요.</p></details>",
+      "<details><summary>보상 조건</summary><p>집안일·육아 체크나 5분 시작을 하나만 해도 발자국이 찍혀요. 쉬는 날을 골라도 찍혀요. 며칠 쉬어도 그 자리에서 이어지고, 3일 이상 쉬고 오면 보석 " +
+      BACK +
+      "개를 더 드려요. 완료 보너스는 꼭 할 일의 70%면 받아요. 많아도 하루 5개, 한 주 3개면 충분해요. 하고 싶을 때 하는 일은 안 해도 되고, 하면 개수에 보태져요.</p></details>",
   );
 }

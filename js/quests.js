@@ -7,6 +7,7 @@ import {
   slot,
   when,
   ruleLabel,
+  optional,
 } from "./routines.js";
 import { now } from "./mode.js";
 import { target, levelOf, monday, shift, PASSES, familyGoal, familyCount, helps } from "./game.js";
@@ -174,7 +175,7 @@ function rewards(p, tab = 0) {
   );
 }
 export function questJump(draw) {
-  const list = worklist().filter((q) => !q.freq && [me, 2].includes(q.who));
+  const list = worklist().filter((q) => !q.freq && [me, 2].includes(q.who) && !optional(q));
   const finished = list.filter((q) => done(q, me)).length;
   return btn(
     list.length
@@ -378,13 +379,15 @@ function makeCheck(q) {
       }
     } else {
       if (!mine) throw Error("담당자만 완료할 수 있어요");
+      // 이미 완료된 일이면(두 번 누름 · 오래된 화면) 보상 없이 화면만 새로 그려요
+      if (done(q, me)) return redraw?.();
       if (skip && stats(me).tickets < 1) throw Error("이번 주 패스를 다 썼어요. 월요일에 5장 새로 생겨요");
       sound();
       if (!skip) celebrate(q);
       const L = levelOf(me),
         up = !skip && L.into + xp >= L.need,
         minutes = skip ? 0 : minutesFor(q);
-      await save(
+      const dup = await save(
         {
           id: doneId(q, me),
           title: q.title,
@@ -406,6 +409,7 @@ function makeCheck(q) {
         false,
         true,
       );
+      if (dup) return toast("이미 완료된 일이에요 ✓");
       if (started) await save(started, true);
       // 함께 퀘스트: 먼저 끝낸 사람이 20 XP, 상대도 10 XP (용돈 포인트는 끝낸 사람만)
       if (duo && !skip)
@@ -458,7 +462,7 @@ function task(q) {
         // 난이도는 어려움·특별일 때만 ★로 표시
         [
           q.type === "task" ? when(q) : "",
-          q.type === "task" && q.freq ? ruleLabel(q.rule) : "",
+          q.type === "task" && (q.freq || optional(q)) ? ruleLabel(q.rule) : "",
           q.level >= 2 ? "★ " + levels[q.level] : "",
           !hit && folded(q, me) ? "내일로 접어 둠" : "",
           started
@@ -592,7 +596,7 @@ export function tasks(type, draw) {
   );
 }
 function remaining() {
-  const list = worklist().filter((q) => [me, 2].includes(q.who));
+  const list = worklist().filter((q) => [me, 2].includes(q.who) && !optional(q));
   const left = list.filter((q) => !done(q, me)),
     away = left.filter((q) => folded(q, me)).length;
   // "조금만"이면 오늘 할 일과 접어 둔 일을 나눠서 보여줘요
