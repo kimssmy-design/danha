@@ -233,36 +233,16 @@ export function questJump(draw) {
   );
 }
 export function dashboard() {
-  const a = stats(me),
-    tasks = worklist().filter((q) => [me, 2].includes(q.who));
-  const counts = [0, 1].map((i) => {
-    const l = tasks.filter((x) => x.freq === i);
-    return l.filter((x) => done(x, me)).length + "/" + l.length;
-  });
   return (
     '<div><div class="chips">' +
     chip(0) +
     chip(1) +
-    '</div><p class="statline">' +
-    ["데일리 " + counts[0], "정기 " + counts[1], "총 " + a.total, "연속 " + a.streak + "일"]
-      .map((t) => "<span>" + t + "</span>")
-      .join("") +
-    "</p>" +
-    lastWish() +
+    "</div>" +
     (pending(1 - registered)
       ? btn("용돈 신청 도착 · 확인", () => rewards(1 - registered), "wide on")
       : "") +
     "</div>"
   );
-}
-// 지난주 소원이 뽑혔으면 이번 주 동안 한 줄로 보여줘요
-function lastWish() {
-  const w = rows("wish").find((x) => x.id === "wish_" + shift(monday(today()), -7));
-  return w
-    ? '<p class="statline">🎁 지난주 소원 · ' +
-        [0, 1].filter((o) => w.wishes?.[o]).map((o) => names[o] + ": " + esc(w.wishes[o])).join(" / ") +
-        "</p>"
-    : "";
 }
 // 육아 퀘스트를 오늘 하는지: 현우 일정 / 격일(어제 했으면 쉬어요)
 function babyDay(q) {
