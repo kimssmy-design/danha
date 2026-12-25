@@ -94,11 +94,15 @@ export function tally(n) {
   for (let i = 0; i < n; i++) note(440 + i * 45, 0.25 + i * 0.16, 0.06, 0.045, "triangle");
   if (n) [659, 880].forEach((hz, i) => note(hz, 0.35 + n * 0.16 + i * 0.1, 0.16, 0.05));
 }
-export function reward(level) {
+// 레벨 업 팡파르 (약 1.3초): 빰빰빰 빠밤— 하고 화음으로 끝나요
+export function fanfare() {
   sound();
-  (level ? [523, 659, 784, 1047] : [659, 880]).forEach((hz, i) =>
-    note(hz, i * 0.09, 0.14, 0.062),
-  );
+  [[392, 0, 0.1], [523, 0.12, 0.1], [659, 0.24, 0.1], [784, 0.36, 0.2], [659, 0.6, 0.1]].forEach(([hz, t, d]) => {
+    note(hz, 0.12 + t, d, 0.06);
+    note(hz / 2, 0.12 + t, d, 0.05, "triangle");
+  });
+  [523, 659, 784, 1047].forEach((hz) => note(hz, 0.84, 0.55, 0.035));
+  note(262, 0.84, 0.55, 0.06, "triangle");
 }
 // extra: 소리 창 아래에 붙일 버튼(사용법 등)을 만드는 함수
 let extra = null;

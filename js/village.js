@@ -109,4 +109,4 @@ function render() {
       (choice < 0 ? "자동 " : "") + seasons[s] + " ▾";
 }
 setInterval(render, 60000);
-export { sound, reward } from "./audio.js";
+export { sound } from "./audio.js";

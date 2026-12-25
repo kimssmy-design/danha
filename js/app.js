@@ -9,6 +9,7 @@ import { form } from "./ui.js";
 import { soundMenu } from "./audio.js";
 import { scene, mount, portrait } from "./village.js";
 import { afterDraw } from "./mood.js";
+import { watchLevel } from "./levelup.js";
 import { demo, connect, local, me, join } from "./store.js";
 import { today, settle, names, shift } from "./game.js";
 import { $, btn, modal, esc } from "./ui.js";
@@ -157,6 +158,7 @@ function draw() {
   main.dataset.page = tab;
   mount();
   afterDraw();
+  watchLevel();
   foot.innerHTML =
     '<div class="actions">' +
     (tab === 0 ? questJump(draw) : "") +

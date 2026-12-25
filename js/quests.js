@@ -14,7 +14,8 @@ import {
 } from "./routines.js";
 import { now } from "./mode.js";
 import { target, levelOf, monday, shift, PASSES, familyGoal, familyCount, helps } from "./game.js";
-import { sound, reward, portrait } from "./village.js";
+import { sound, portrait } from "./village.js";
+import { arm } from "./levelup.js";
 import { actor as me, me as registered, data, save } from "./store.js";
 import { today, rows, stats, done, doneId, names } from "./game.js";
 import { btn, modal, dialog, tag, form, empty, emptyAction, esc, line } from "./ui.js";
@@ -388,9 +389,8 @@ function makeCheck(q) {
         harvest(pic); // 누르자마자 톡 튀어 오르기
         celebrate(q);
       }
-      const L = levelOf(me),
-        up = !skip && L.into + xp >= L.need,
-        minutes = skip ? 0 : minutesFor(q);
+      arm(); // 레벨이 오르면 화면이 새로 그려질 때 팡파르가 나와요
+      const minutes = skip ? 0 : minutesFor(q);
       const dup = await save(
         {
           id: doneId(q, me),
@@ -431,10 +431,6 @@ function makeCheck(q) {
 
       if (skip) return toast("오늘은 패스 ✓", 1600);
       gain(pic, q.title, "+" + xp + " XP");
-      if (up) {
-        reward(up);
-        gain(sprite("star"), "레벨 업!", "Lv." + (L.level + 1), true);
-      }
     }
   }
   return { hit, mine, started, typical, check };
