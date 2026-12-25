@@ -1153,3 +1153,4 @@ body .manage button {
 .weekGifts ~ details summary { padding: 4px 0; }
 .weekGifts ~ .received { padding: 6px; margin-top: 6px; }
 .rmTabs button { padding-inline: 1px; }
+.weekGifts .stamp.todayStep:not(.available) { border-style: dashed; }

@@ -111,7 +111,7 @@ export function attendance() {
     const k = base + i + 1,
       state = k <= t.n ? "collected" : k <= t.next ? "available" : "";
     return (
-      '<div class="stamp ' + state + '"><span>' + k + "</span><strong>" +
+      '<div class="stamp ' + state + (k === t.n + 1 && !t.hit ? " todayStep" : "") + '"><span>' + (k === t.n + 1 && !t.hit ? "오늘" : k) + "</span><strong>" +
       (state === "collected" ? "🐾" : gem + "+" + (STEP + (k % EVERY ? 0 : MILE))) +
       "</strong></div>"
     );
@@ -137,7 +137,7 @@ export function attendance() {
       " · 모은 발자국 " +
       t.n +
       "개</small><h3>" +
-      (t.back ? "다시 와서 반가워!" : t.open ? "발자국 도착!" : t.hit ? "오늘도 한 걸음" : "천천히 한 걸음") +
+      (t.back ? "다시 와서 반가워!" : t.open ? "발자국 도착!" : t.hit ? "오늘도 한 걸음" : "다음은 " + (t.n + 1) + "번째") +
       "</h3><b>" +
       (t.open ? gem + " +" + t.gems : "") +
       "</b></div><small>보유<br>" +
@@ -152,14 +152,14 @@ export function attendance() {
         : '<div class="received">' +
           (t.hit
             ? "✓ " + left + "걸음 더 가면 보석 " + MILE + "개 더!"
-            : "집안일 하나나 ▶ 5분이면 찍혀요") +
+            : "집안일을 1개 하면 오늘 발자국이 찍혀요") +
           "</div>") +
       '<div class="bonusHead">' +
       names[player] +
       " · 완료 보너스</div>" +
       bonus(0, day, player) +
       bonus(1, day, player) +
-      "<details><summary>보상 조건</summary><p>집안일·육아 체크나 5분 시작을 하나만 해도 발자국이 찍혀요. 쉬는 날을 골라도 찍혀요. 며칠 쉬어도 그 자리에서 이어지고, 3일 이상 쉬고 오면 보석 " +
+      "<details><summary>보상 조건</summary><p>집안일이나 육아를 1개 체크하거나, ▶ 5분을 시작하면 그날 발자국이 찍혀요. 쉬는 날을 골라도 찍혀요. 며칠 쉬어도 그 자리에서 이어지고, 3일 이상 쉬고 오면 보석 " +
       BACK +
       "개를 더 드려요. 완료 보너스는 꼭 할 일의 70%면 받아요. 많아도 하루 5개, 한 주 3개면 충분해요. 하고 싶을 때 하는 일은 안 해도 되고, 하면 개수에 보태져요.</p></details>",
   );
