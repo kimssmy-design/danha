@@ -44,7 +44,7 @@ export function phase() {
 }
 export const PHASE = {
   duty: ["🚒", "근무 중", 0],
-  sleep: ["💤", "퇴근 후 휴식", 1],
+  sleep: ["💤", "휴식", 1],
   home: ["🏠", "퇴근날", 2],
   off: ["🧺", "비번날", 2],
 };

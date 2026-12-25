@@ -63,17 +63,11 @@ function chip(p) {
       " <em>LV." +
       L.level +
       "</em></b><small>" +
-      // 현우는 목표·패스 없이 "이번 주 도와준 일"만 (0이면 숫자 대신 하트만)
-      (p === 1 ? "♥ 도움" + (helps() ? " " + helps() : "") : "패스 " + tickets + "/" + PASSES) +
+      // 한 줄로 짧게. 선영: 남은 패스 + 이번 주 소원까지(채우면 ✓) · 현우: 도와준 일 + 근무 상태 (목표 없음)
+      (p === 1
+        ? "<u>♥" + (helps() || "") + "</u>" + (phase() ? "<u>" + PHASE[phase()].slice(0, 2).join(" ") + "</u>" : "")
+        : "<u>패스 " + tickets + "</u><u>🎁" + (familyCount() >= familyGoal() ? familyCount() + " ✓" : familyCount() + "/" + familyGoal()) + "</u>") +
       "</small>" +
-      // 선영 칩: 이번 주 소원까지 (현우 도움 포함, 채우면 ✓)
-      (p === 0
-        ? '<small class="phase">🎁 ' + familyCount() + "/" + familyGoal() + (familyCount() >= familyGoal() ? " ✓" : "") + "</small>"
-        : "") +
-      // 현우 칩: 지금 근무 상태 (🚒 근무 중 등)
-      (p === 1 && phase()
-        ? '<small class="phase">' + PHASE[phase()].slice(0, 2).join(" ") + "</small>"
-        : "") +
       '<i class="mini"><i style="width:' +
       Math.round((100 * L.into) / L.need) +
       '%"></i></i></span>',
