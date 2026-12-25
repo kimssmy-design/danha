@@ -16,6 +16,7 @@ import { defaultStep } from "./start.js";
 import { away, onDay } from "./shift.js";
 import { weekView } from "./week.js";
 import { restDay } from "./holiday.js";
+import { gain, sprite } from "./juice.js";
 export const levels = ["쉬움", "보통", "어려움", "특별"],
   pay = [
     [5, 2],
@@ -161,7 +162,7 @@ async function moveDone(q, who) {
   }
 }
 // 입력창의 "얼마나 자주" 버튼 (나머지 반복은 "그 밖에"를 누르면 나와요)
-const REPEAT = [["매일", "매일"], ["평일", "평일"], ["격일", "격일"], ["주간", "주 1회"], ["week", "요일 정하기"], ["하고 싶을 때", "하고 싶을 때"], ["여유 있는 날", "여유 있는 날"], ["etc", "그 밖에"]];
+const REPEAT = [["매일", "매일"], ["평일", "평일"], ["격일", "격일"], ["주간", "주 1회"], ["week", "요일"], ["하고 싶을 때", "원할 때"], ["여유 있는 날", "여유날"], ["etc", "그 밖에"]];
 const ETC = rules.filter((r) => !r.startsWith("매주 ") && !REPEAT.some((x) => x[0] === r));
 export function editTask(
   q = { type: "task", who: me, level: 1, rule: "매일" },
@@ -173,7 +174,7 @@ export function editTask(
     q.id ? "집안일 수정" : "집안일 추가",
     q,
     [
-      ["title", "", "text", q.title, 'maxlength="60" placeholder="무슨 일인가요? 예: 고양이 밥 주기" aria-label="집안일 이름"'],
+      ["title", "", "text", q.title, 'maxlength="60" placeholder="예: 고양이 밥 주기" aria-label="집안일 이름"'],
       ["who", "누가", { chips: names.map((n, i) => [i, n]), cols: 3 }],
       [
         "repeat",
@@ -186,7 +187,7 @@ export function editTask(
       [
         "when",
         "언제쯤",
-        { chips: [["", "아무 때나"], ...ANCHORS.map((a) => [a[0], a[1].replace(/^\S+ /, "")]), ["time", "시각"]], cols: 4 },
+        { chips: [["", "자유"], ...ANCHORS.map((a) => [a[0], a[1].replace(/^\S+ /, "").replace("먹고", "후")]), ["time", "시각"]], cols: 4 },
         q.anchor || (timed ? "time" : ""),
       ],
       ["timeSlot", "", "time", timed ? q.timeSlot : "", 'optional aria-label="시각"'],
@@ -267,28 +268,19 @@ function settings() {
     false,
   );
 }
+// 금요일 "받아왔나요?" 한 줄 물음. 한 번 답하면 사라져요 (다시 답하기는 ⚙ 관리에서)
 function request(q) {
-  const x = flag(q);
-  if (done(q, 0) || done(q, 1) || !due(q) || ![2, me].includes(q.who))
+  if (flag(q) || done(q, 0) || done(q, 1) || !due(q) || ![2, me].includes(q.who))
     return "";
-  const answer = (yes) =>
-    save({
-      id: "blanket_" + q.id + "_" + monday(today()),
-      type: "response",
-      yes,
-    });
+  const answer = async (yes) => {
+    await save({ id: "blanket_" + q.id + "_" + monday(today()), type: "response", yes });
+    gain(sprite("laundry"), q.title, yes ? "주말에 만나요" : "이번 주는 쉬어요");
+  };
   return (
-    '<div class="request">' +
-    esc(q.title) +
-    (x
-      ? x.yes
-        ? " · 주말 할 일에 추가됨"
-        : " · 이번 주 건너뜀"
-      : " · 받아왔나요?") +
-    "<div>" +
-    btn("받았어요", () => answer(true), x?.yes ? "on" : "") +
-    btn("없어요", () => answer(false), x && !x.yes ? "on" : "") +
-    "</div></div>"
+    '<div class="request"><span>' + esc(q.title.replace(/ 빨래$/, "")) + " 왔나요?</span>" +
+    btn("네", () => answer(true), "on") +
+    btn("아니요", () => answer(false)) +
+    "</div>"
   );
 }
 export function tools() {
@@ -300,6 +292,14 @@ export function tools() {
       modal(
         "집안일 관리",
         "<small>이름을 눌러 수정하거나 삭제할 수 있어요.</small>" +
+          // 낮잠이불 물음에 잘못 답했을 때 되돌리기
+          list
+            .filter((q) => rule(q) === "요청 금" && flag(q) && due(q) && !done(q, 0) && !done(q, 1))
+            .map((q) => btn("↺ " + q.title + " 다시 답하기", async () => {
+              await save(flag(q), true);
+              dialog.close();
+            }))
+            .join("") +
           list
             .map((q) =>
               line(
