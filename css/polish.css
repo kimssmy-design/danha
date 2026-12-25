@@ -1141,13 +1141,6 @@ body .manage button {
   body .manage button { font-size: 12px; padding: 2px 1px; letter-spacing: -0.3px; }
 }
 
-/* ── 단하방: 상점 소품 그림(흰 바탕)을 방에 겹쳐 놓기 ── */
-.roomScene .gd { position: absolute; transform: translate(-50%, -100%); pointer-events: none; mix-blend-mode: multiply; }
-.roomScene .gd .goods, .rmTile .gd .goods { display: block; width: 100%; height: auto; margin: 0; }
-.roomScene .gd.pv { animation: rmGlow 1.2s steps(2) infinite; }
-.roomScene .gd.drag { outline: 2px dashed #c0407a; z-index: 5; }
-.rmTile .gd { display: block; width: 36px; height: 34px; overflow: hidden; mix-blend-mode: multiply; }
-.rmTile.lock .gd { filter: grayscale(1) opacity(.5); }
 /* 발자국 길: 큰 글자에서도 스크롤이 안 생기게 보상 조건 칸을 얇게 */
 .weekGifts ~ details { margin: 6px 0 0; padding: 4px 10px; }
 .weekGifts ~ details summary { padding: 4px 0; }

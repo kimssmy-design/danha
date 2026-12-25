@@ -75,7 +75,7 @@ function inventory() {
     ...(state().stamp ? [60] : []),
   ];
 }
-export const icon = (id) => {
+const icon = (id) => {
   const fp = findPiece(id);
   if (fp) return picture(fp, tier(state(), fp));
   if (id >= 40) {

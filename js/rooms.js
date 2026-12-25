@@ -6,7 +6,7 @@
 //  (거실의 트리·소파·피아노는 예전 거실 가구 기록 livingTiers 를 그대로 이어 써요)
 import { gem, btn, modal, dialog } from "./ui.js";
 import { villageData as state, mutate, actor } from "./store.js";
-import { balance, level, decorate, icon } from "./house.js";
+import { balance, level, decorate } from "./house.js";
 
 // 가격(보석): 작은 소품 S · 중간 M · 큰 가구 L — 1단계는 하루 만에, 3단계는 1~2주 모아서 사는 정도
 const PRICE = { D: [3, 6, 10, 15, 20], S: [3, 8, 15], M: [5, 12, 25], L: [8, 18, 35] };
@@ -58,21 +58,21 @@ const ROOMS = {
       ["vase", "꽃병", "S", 739, 493, [50, 62, 72]],
     ],
   },
-  // 단하방: 이미 있는 분홍 방 그림(rooms.webp 위 가운데 칸)과 상점 소품 그림을 써요
+  // 단하방: 배경과 가구 그림은 art/danha-room 에 있어요
   danha: {
     name: "단하방",
+    dir: "danha-room",
     store: "danhaTiers",
-    size: [418, 330],
-    bg: "url(art/rooms.webp) 50% 0 / 300% auto no-repeat",
+    size: [1586, 992],
     open: () => level() >= 10,
     lock: "마을 Lv.10 (단하방 증축)에서 열려요",
-    // [이름표, 이름, 크기, 가운데 x, 아래쪽 y, 폭, 상점 그림 줄] · 5단계
+    // 가구 그림은 상점 그림(shop.png)에서 흰 바탕만 뺀 사본이에요 · 5단계
     items: [
-      ["book", "책장", "D", 250, 226, 118, 1],
-      ["plant", "꽃 화분", "D", 163, 246, 88, 0],
-      ["house", "인형집", "D", 78, 322, 146, 4],
-      ["sofa", "소파", "D", 215, 326, 160, 7],
-      ["dress", "드레스", "D", 350, 322, 130, 5],
+      ["book", "책장", "D", 320, 730, [270, 296, 290, 323, 354]],
+      ["plant", "꽃 화분", "D", 1150, 752, [150, 180, 191, 221, 250]],
+      ["house", "인형집", "D", 250, 978, [268, 296, 318, 370, 396]],
+      ["sofa", "소파", "D", 780, 965, [307, 368, 374, 407, 455]],
+      ["dress", "드레스", "D", 1375, 930, [205, 241, 260, 302, 338]],
     ],
   },
   hyunwoo: {
@@ -117,11 +117,6 @@ function item(room, row) {
     const [key, name, size, parts, need] = row;
     return { key, name, prices: Array.isArray(size) ? size : PRICE[size], parts, need };
   }
-  if (room === "danha") {
-    const [key, name, size, x, y, w, g] = row;
-    // "#번호" = 상점 소품 그림. 단계가 오르면 조금씩 커져요
-    return { key, name, prices: PRICE[size], parts: (t) => [["#" + (g * 5 + t - 1), x, y, w * (0.8 + 0.05 * (t - 1))]] };
-  }
   const [key, name, size, x, y, w, h, need] = row;
   const at = (v, t) => (Array.isArray(v) ? v[t - 1] : v);
   return {
@@ -148,7 +143,7 @@ function scene(room, preview) {
     t = tiersOf(room),
     [W, H] = R.size;
   return (
-    '<div class="roomScene" style="aspect-ratio:' + W + "/" + H + ";background:" + (R.bg || "url(art/" + R.dir + "/room.webp) center / 100% 100% no-repeat") + '">' +
+    '<div class="roomScene" style="aspect-ratio:' + W + "/" + H + ";background-image:url(art/" + R.dir + '/room.webp)">' +
     items(room)
       .map((it, _, list) => {
         const now = preview === it.key ? Math.min(max(it), (t[it.key] || 0) + 1) : t[it.key] || 0;
@@ -159,9 +154,7 @@ function scene(room, preview) {
           .map(([f, x, y, w, h]) => [f, x + dx, y + dy, w, h])
           .map(
             ([f, x, y, w, h]) =>
-              f[0] === "#"
-                ? '<span data-k="' + it.key + '" class="gd' + (preview === it.key ? " pv" : "") + '" style="left:' + (x * 100) / W + "%;top:" + (y * 100) / H + "%;width:" + (w * 100) / W + '%">' + icon(+f.slice(1)) + "</span>"
-                : '<img alt="" data-k="' + it.key + '" src="art/' + R.dir + "/" + f + '.webp" class="' + (preview === it.key ? "pv" : "") +
+              '<img alt="" data-k="' + it.key + '" src="art/' + R.dir + "/" + f + '.webp" class="' + (preview === it.key ? "pv" : "") +
               '" style="left:' + (x * 100) / W + "%;top:" + (y * 100) / H + "%;width:" + (w * 100) / W + "%" +
               (h ? ";height:" + (h * 100) / H + "%" : "") + '">',
           )
@@ -177,7 +170,6 @@ function thumb(room, it) {
   const t = tiersOf(room)[it.key] || 0,
     n = Math.min(max(it), t + 1),
     f = it.parts(n, n)[0][0];
-  if (f[0] === "#") return '<span class="gd">' + icon(+f.slice(1)) + "</span>";
   return '<img alt="" loading="lazy" src="art/' + ROOMS[room].dir + "/" + f + '.webp">';
 }
 
