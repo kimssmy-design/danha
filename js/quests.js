@@ -8,6 +8,9 @@ import {
   when,
   ruleLabel,
   optional,
+  PLACES,
+  placeOf,
+  asks,
 } from "./routines.js";
 import { now } from "./mode.js";
 import { target, levelOf, monday, shift, PASSES, familyGoal, familyCount, helps } from "./game.js";
@@ -17,22 +20,20 @@ import { today, rows, stats, done, doneId, names } from "./game.js";
 import { btn, modal, dialog, tag, form, empty, emptyAction, esc, line } from "./ui.js";
 import { pix } from "./pixels.js";
 import { celebrate, onPropTap, status, energyOf, ENERGY, folded, settings as moodSettings } from "./mood.js";
-import { pickOne, skip } from "./pick.js";
 import { startRow, startTask, minutesFor, usual, avoided, splitTask, toast, bag, bagCount } from "./start.js";
 import { danhaLook } from "./closet.js";
 import { phase, PHASE, onDay, shiftLine, seedBaby } from "./shift.js";
-import { dayTags } from "./week.js";
 let filter = 0,
-  open = false, // 집안일 전체 목록 펼침 여부 (기본은 접어 둬요)
+  room = "", // 펼친 방 ("" = 모두 접음, "all" = 전체 목록)
+  weekOpen = false, // 방 안의 "이번 주 안에" 펼침 여부
   redraw = () => {};
 // 집 위 소품을 누르면: 필터를 풀고 그 퀘스트로 스크롤 + 잠깐 강조
 onPropTap((q) => {
-  if (filter || !open) {
-    filter = 0;
-    open = true;
-    redraw();
-  }
-  const el = document.querySelector('.task[data-q="' + CSS.escape(q.id) + '"]');
+  filter = 0;
+  room = placeOf(q);
+  weekOpen = !!q.freq;
+  redraw();
+  const el = document.querySelector('.roomBox .task[data-q="' + CSS.escape(q.id) + '"]');
   if (!el) return;
   el.scrollIntoView({
     block: "center",
@@ -442,7 +443,8 @@ function makeCheck(q) {
   }
   return { hit, mine, started, typical, check };
 }
-function task(q) {
+// calm: 방 목록에서는 시각을 숨기고, 등원·하원처럼 때가 정해진 일만 보여줘요
+function task(q, calm) {
   const { hit, mine, started, typical, check } = makeCheck(q);
   return (
     '<div class="task ' +
@@ -461,7 +463,7 @@ function task(q) {
         // 목록에는 시각·반복 규칙만. 보상은 체크할 때 "+XP" 알림으로 보여줘요.
         // 난이도는 어려움·특별일 때만 ★로 표시
         [
-          q.type === "task" ? when(q) : "",
+          q.type === "task" && (!calm || ["dropoff", "pickup"].includes(q.anchor)) ? when(q) : "",
           q.type === "task" && (q.freq || optional(q)) ? ruleLabel(q.rule) : "",
           q.level >= 2 ? "★ " + levels[q.level] : "",
           !hit && folded(q, me) ? "내일로 접어 둠" : "",
@@ -577,31 +579,10 @@ export function tasks(type, draw) {
       : "<h2>" + (type === "baby" ? "단하 · 육아" : "집안일") + " 퀘스트</h2>") +
     // 단하 탭: 체크 버튼 격자 (사람별 숫자 대신 가족 합계만)
     (type === "baby" ? babyBoard() + "</div>" : "") +
-    // 집안일: "지금 하나만" 추천 + 전체 목록은 접어 둬요
-    (type === "task" ? pickBlock(draw) : "") +
     (type === "baby"
       ? ""
-      : type === "task" && !open
-      ? shiftLine(draw) +
-        btn(
-          "▼ 전체 목록 · " + remaining(),
-          () => {
-            open = true;
-            draw();
-          },
-          "wide listToggle",
-        ) +
-        "</div>"
-      : listBody(type, draw))
+      : shiftLine(draw) + roomGrid(draw) + extras() + (room === "all" ? listBody(type, draw) : room ? roomList(draw) + "</div>" : "</div>"))
   );
-}
-function remaining() {
-  const list = worklist().filter((q) => [me, 2].includes(q.who) && !optional(q));
-  const left = list.filter((q) => !done(q, me)),
-    away = left.filter((q) => folded(q, me)).length;
-  // "조금만"이면 오늘 할 일과 접어 둔 일을 나눠서 보여줘요
-  if (away) return "오늘 " + (left.length - away) + "개 · 내일로 " + away + "개";
-  return left.length ? "남은 " + left.length + "개" : "다 했어요 ✓";
 }
 // ── 방금 한 일: 목록에 없는 일을 했을 때 이름만 적으면 바로 완료로 기록 ──
 // (10 XP만 줘요. 용돈 포인트는 정해 둔 집안일에서만 받아요)
@@ -631,11 +612,10 @@ function justDid() {
     false,
   );
 }
-function extras(other = "") {
+function extras() {
   const list = rows("done").filter((x) => x.extra && x.owner === me && x.date === today());
   return (
     '<div class="extras">' +
-    other +
     list
       .map((x) =>
         btn("✓ " + esc(x.title), async () => {
@@ -657,38 +637,69 @@ function pickLinks() {
     "</span>"
   );
 }
-// 고양이 추천 하나 (이미 만든 퀘스트 줄을 그대로 써서 체크·시작·면제가 다 돼요)
-function pickBlock(draw) {
-  const e = energyOf(me),
-    q = e.mode === "rest" ? null : pickOne(me);
-  // 머리 글자 대신 작은 리본 표시만 (제목 줄과 겹치지 않게)
-  // 바쁜 날(현우 근무 · 선영 늦게 오는 날)은 리본에 작게 표시 → 하나만 해도 충분한 날
-  const tags = dayTags(today()).filter((t) => t[2] === "busy");
-  const head =
-    '<span class="pickRibbon">🐾 지금 하나만' +
-    (me === 0 && tags.length ? " · 바쁜 날 " + tags.map((t) => t[0]).join("") : "") +
-    "</span>";
-  if (e.mode === "rest")
-    return '<section class="pickOne">' + head + "<p>오늘은 쉬는 날이에요. 하고 싶은 게 있으면 목록에서 골라요.</p>" + extras() + "</section>";
-  if (!q)
-    return '<section class="pickOne done">' + head + "<p>" +
-      (e.mode === "light" ? "오늘 정한 만큼 다 했어요! 🎉" : "지금 내 몫은 다 했어요! 🎉") +
-      "</p>" + extras() + "</section>";
+// ── 장소로 묶은 집안일: 방 버튼 8칸 → 누른 방의 일만 바로 아래에 ──
+// 그림은 앱에 있던 도트 그림을 그대로 써요
+const sheet = (file, x, y, size) => "background:url(art/" + file + ".webp) " + x + " " + y + " / " + size + " no-repeat";
+const one = (file) => sheet(file, "50%", "50%", "contain");
+const ROOM_ICON = {
+  kitchen: sheet("icons", "0%", "50%", "300% 300%"),
+  laundry: sheet("chores", "0%", "0%", "300% 200%"),
+  living: one("living/sofa_2"),
+  bath: one("bath"),
+  cat: sheet("cats", "0%", "0%", "300% 200%"),
+  danha: sheet("icons", "50%", "50%", "300% 300%"),
+  etc: sheet("chores", "50%", "100%", "300% 200%"),
+  all: sheet("icons", "0%", "0%", "300% 300%"),
+};
+// 오늘 내가 할 남은 일 (하고 싶을 때·접어 둔 일·주간은 빼요)
+const leftIn = (list) =>
+  list.filter((q) => !q.freq && [me, 2, 3].includes(q.who) && !optional(q) && !done(q, me) && !folded(q, me)).length;
+function roomGrid(draw) {
+  const list = worklist();
   return (
-    '<section class="pickOne">' +
-    head +
-    task(q) +
-    // "다른 거"와 "방금 한 일"을 한 줄에 놓아서 칸 높이를 줄여요
-    extras(
-      btn(
-        "↻ 다른 거",
-        () => {
-          skip(q);
+    '<div class="roomGrid" role="group" aria-label="장소별 집안일">' +
+    [...PLACES, ["all", "전체"]]
+      .map(([k, name]) => {
+        const mine = k === "all" ? list : list.filter((q) => placeOf(q) === k),
+          left = leftIn(mine),
+          clear = mine.length > 0 && mine.every((q) => optional(q) || done(q, 0) || done(q, 1));
+        return btn(
+          '<i class="rgIcon" aria-hidden="true" style="' + ROOM_ICON[k] + '"></i><b>' + name + "</b>" +
+            // 현우 화면에는 남은 숫자를 보여주지 않아요 (재촉 없음)
+            (clear ? '<em class="ok">✔</em>' : left && me === 0 ? "<em>" + left + "</em>" : ""),
+          () => {
+            room = room === k ? "" : k;
+            weekOpen = false;
+            filter = 0;
+            draw();
+          },
+          "rgTile" + (room === k ? " on" : "") + (clear ? " clear" : "") + (mine.length ? "" : " none"),
+        ).replace("<button ", '<button aria-expanded="' + (room === k) + '" ');
+      })
+      .join("") +
+    "</div>"
+  );
+}
+function roomList(draw) {
+  const all = worklist().filter((q) => placeOf(q) === room),
+    // 남은 일 먼저, 상대 담당 · 내일로 접어 둔 일은 뒤로
+    rank = (q) => (done(q, 0) || done(q, 1) ? 8 : 0) + (folded(q, me) ? 4 : 0) + (q.who === 1 - me ? 2 : 0) + (optional(q) ? 1 : 0),
+    sort = (l) => l.sort((a, b) => rank(a) - rank(b)),
+    daily = sort(all.filter((q) => !q.freq)),
+    week = sort(all.filter((q) => q.freq)),
+    ask = asks(room),
+    show = weekOpen || !daily.length;
+  return (
+    '<section class="roomBox">' +
+    ask +
+    daily.map((q) => task(q, true)).join("") +
+    (week.length
+      ? btn((show ? "▼" : "▶") + " 이번 주 안에 " + week.length, () => {
+          weekOpen = !weekOpen;
           draw();
-        },
-        "link other",
-      ),
-    ) +
+        }, "rgWeek") + (show ? week.map((q) => task(q, true)).join("") : "")
+      : "") +
+    (all.length || ask ? "" : '<p class="rgEmpty">오늘 여기는 할 일이 없어요 ✓</p>') +
     "</section>"
   );
 }
@@ -709,8 +720,6 @@ function listBody(type, draw) {
       .join("") +
     "</div>" +
     (type === "task" ? tools() : "") +
-    // 현우 근무 상태 한 줄 (누르면 근무 일정)
-    shiftLine(draw) +
     [0, 1]
       .map((i) => {
         const list = (
@@ -729,7 +738,7 @@ function listBody(type, draw) {
             ? "일정별 갱신"
             : (i ? "월요일" : "매일") + " 00:00") +
           "</small></h3>" +
-          (list.map(task).join("") ||
+          (list.map((q) => task(q)).join("") ||
             (filter
               ? empty("해당하는 퀘스트가 없어요")
               : emptyAction("등록된 퀘스트가 없어요", "＋ 퀘스트 추가", () =>
@@ -742,7 +751,7 @@ function listBody(type, draw) {
       ? btn(
           "▲ 목록 접기",
           () => {
-            open = false;
+            room = "";
             filter = 0;
             draw();
           },

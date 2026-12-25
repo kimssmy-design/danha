@@ -23,6 +23,22 @@ export const levels = ["쉬움", "보통", "어려움", "특별"],
     [30, 15],
   ];
 const weekdays = [..."월화수목금토일"];
+// ── 장소(방)로 묶기: [값, 이름, 이름으로 자동 분류하는 규칙] · 위에서부터 먼저 맞는 방 ──
+export const PLACES = [
+  ["kitchen", "부엌", /설거지|식탁|아일랜드|냉장고|주방|부엌|그릇|가스|인덕션|밥솥|싱크|요리|반찬|장보/],
+  ["laundry", "세탁", /빨래|세탁|건조|개기|이불|수건|옷|다림/],
+  ["living", "거실", /거실|청소기|현관|가습기|먼지|바닥|신발|소파|창문|환기|분리수거|재활용|쓰레기/],
+  ["bath", "욕실", /화장실|욕실|세면대|변기|샤워|욕조/],
+  ["cat", "고양이", /고양이|샤샤|모래|사료|츄르/],
+  ["danha", "단하", /단하|낮잠|장난감/],
+  ["etc", "기타", /$^/],
+];
+const guessPlace = (title) =>
+  ["danha", "cat", "laundry", "kitchen", "bath", "living"].find((k) =>
+    PLACES.find((p) => p[0] === k)[2].test(title || ""),
+  ) || "etc";
+// 직접 고른 방이 있으면 그 방, 없으면 이름으로
+export const placeOf = (q) => (PLACES.some((p) => p[0] === q.place) ? q.place : guessPlace(q.title));
 const rules = [
   "매일",
   "격일",
@@ -152,6 +168,12 @@ export function editTask(
     [
       ["title", "집안일 이름", "text", q.title, 'maxlength="60"'],
       ["who", "담당자", names],
+      [
+        "place",
+        "장소",
+        [["", q.id ? "이름 보고 자동 (" + PLACES.find((p) => p[0] === guessPlace(q.title))[1] + ")" : "이름 보고 자동"], ...PLACES.map((p) => [p[0], p[1]])],
+        q.place || "",
+      ],
       ["level", "난이도", levels],
       ["rule", "반복", list, rule(q)],
       [
@@ -291,9 +313,12 @@ export function tools() {
     btn("🎯 목표 " + target(me), settings) +
     btn("📅 요일별", weekView) +
     "</div>" +
-    list
-      .filter((x) => rule(x) === "요청 금")
-      .map(request)
-      .join("")
+    asks()
   );
 }
+// 금요일 "받아왔나요?" 물음 (방 목록에서는 그 방 것만)
+export const asks = (place) =>
+  rows("task")
+    .filter((x) => rule(x) === "요청 금" && (!place || placeOf(x) === place))
+    .map(request)
+    .join("");

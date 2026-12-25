@@ -1,13 +1,11 @@
-// "지금 하나만": 할 일이 길게 나열되면 고르다 지치니까, 지금 할 일 하나만 골라 보여줘요.
-// 고르는 순서: 밀린 일 → 곧 할 시각인 일 → 데일리 → 평소 짧게 끝나는 일 → 원래 순서
-// "다른 거"를 눌러도 불이익은 없어요. (넘긴 일은 앱을 다시 열면 다시 후보가 돼요)
+// 컨디션 "조금만"에서 오늘 할 일 3개를 고르는 순서
+// 밀린 일 → 곧 할 시각인 일 → 데일리 → 평소 짧게 끝나는 일 → 원래 순서
 import { worklist, slot, optional } from "./routines.js";
 import { done } from "./game.js";
-import { status, energyOf, folded } from "./mood.js";
+import { status, folded } from "./mood.js";
 import { usual } from "./start.js";
 import { now } from "./mode.js";
 
-const skipped = new Set();
 const kstMin = () => {
   const d = new Date(now() + 9 * 3600000);
   return d.getUTCHours() * 60 + d.getUTCMinutes();
@@ -57,10 +55,3 @@ export function candidates(p, ignoreFold = false) {
     })
     .map((x) => x.q);
 }
-export function pickOne(p) {
-  let list = candidates(p);
-  if (list.length && list.every((q) => skipped.has(q.id))) skipped.clear();
-  return list.find((q) => !skipped.has(q.id)) || null;
-}
-export const skip = (q) => skipped.add(q.id);
-export { energyOf };
