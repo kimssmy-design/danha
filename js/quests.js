@@ -27,7 +27,7 @@ import { startRow, startTask, minutesFor, usual, avoided, splitTask, toast, bag,
 import { danhaLook } from "./closet.js";
 import { ROOM_ICON, sprite, harvest, gain } from "./juice.js";
 import { dayEnd, evening } from "./dayend.js";
-import { phase, PHASE, onDay, shiftLine, seedBaby } from "./shift.js";
+import { phase, PHASE, onDay, schedule, seedBaby } from "./shift.js";
 let filter = 0,
   room = "", // 펼친 방 ("" = 모두 접음, "all" = 전체 목록)
   weekOpen = false, // 방 안의 "이번 주 안에" 펼침 여부
@@ -207,6 +207,8 @@ export function rewards(p, view = "") {
       '<div class="rwBtns">' +
       (mine ? btn("🌱 성장", () => character(p)) : "") +
       btn("📜 기록", () => rewards(p, "log")) +
+      // 현우: 팀 이동·교대·휴가 때만 쓰는 근무 일정
+      (p === 1 ? btn("🚒 근무 일정", () => schedule()) : "") +
       (mine && p === 0 ? btn("✎ 소원", () => rewards(p, "wish")) : "") +
       "</div></div>",
   );
@@ -581,7 +583,7 @@ export function tasks(type, draw) {
     (type === "baby" ? babyBoard() + "</div>" : "") +
     (type === "baby"
       ? ""
-      : shiftLine(draw) + roomGrid(draw) + extras() + (room === "all" ? listBody(type, draw) : room ? roomList(draw) + "</div>" : "</div>"))
+      : roomGrid(draw) + extras() + (room === "all" ? listBody(type, draw) : room ? roomList(draw) + "</div>" : "</div>"))
   );
 }
 // ── 방금 한 일: 목록에 없는 일을 했을 때 이름만 적으면 바로 완료로 기록 ──

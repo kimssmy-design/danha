@@ -6,7 +6,6 @@
 // 교대·초과근무·휴가는 날짜별로 바꿀 수 있어요 (그날만 바뀌고 주기는 그대로).
 import { data, save } from "./store.js";
 import { now } from "./mode.js";
-import { restDay } from "./holiday.js";
 import { btn, modal, form, line, dialog } from "./ui.js";
 
 const DAY = 864e5;
@@ -68,41 +67,13 @@ export function homeDays(monday) {
   return n;
 }
 
-// 그림: art/hyunwoo.webp 세 칸 (근무복 · 잠 · 일상복)
-export function figure(size) {
-  const p = phase() || "off";
-  return (
-    '<i class="hwFig c' + PHASE[p][2] + '" style="--size:' + size + 'px" aria-hidden="true"></i>'
-  );
-}
-
-// 퀘스트 목록 위 한 줄 (누르면 근무 일정)
-export function shiftLine(draw) {
-  const p = phase();
-  if (!p) return "";
-  const [icon, text] = PHASE[p];
-  return btn(
-    figure(34) +
-      "<span><b>현우 · " + icon + " " + text + "</b><small>" +
-      (p === "duty"
-        ? "현우 집안일은 쉬어요 · 단하랑 영상통화"
-        : p === "sleep"
-          ? "13시까지 푹 자요"
-          : p === "home"
-            ? (restDay(todayK()) ? "단하랑 놀기 + 가벼운 일" : "단하 하원 + 가벼운 일")
-            : restDay(todayK()) ? "단하랑 놀기 + 집안일" : "단하 등원·하원 + 집안일") +
-      "</small></span><em>일정 ›</em>",
-    () => schedule(draw),
-    "shiftLine",
-  );
-}
-
+// 근무 일정 창 (현우 칸 → "🚒 근무 일정", 달력의 근무날)
 export function schedule(draw = () => {}) {
   const d = todayK();
   const days = Array.from({ length: 7 }, (_, i) => add(d, i));
   modal(
     "현우 근무 일정",
-    "<small>24시간 근무 · 48시간 비번이 자동으로 반복돼요.</small>" +
+    "<small>24시간 근무 · 48시간 비번 반복</small>" +
       days
         .map((x) =>
           line(
@@ -113,8 +84,10 @@ export function schedule(draw = () => {}) {
           ),
         )
         .join("") +
-      btn("날짜별로 바꾸기 (교대·휴가)", () => change(d, draw), "primary") +
-      btn("기준일 · 켜고 끄기", () => setup(draw), "link"),
+      '<div class="rwBtns">' +
+      btn("하루만 바꾸기", () => change(d, draw)) +
+      btn("팀 이동", () => setup(draw)) +
+      "</div>",
   );
 }
 function change(d, draw) {

@@ -336,32 +336,6 @@ body nav .item {
 }
 
 /* ── 현우 근무 주기 ── */
-/* art/hyunwoo.webp: 세 칸 (0 근무복 · 1 잠 · 2 일상복) */
-.hwFig {
-  display: inline-block;
-  flex: none;
-  /* 한 칸의 가운데만 세로로 길게 잘라 보여줘요 */
-  width: calc(var(--size) * 0.6);
-  height: var(--size);
-  background: url(../art/hyunwoo.webp) 8.33% 0 / auto 100% no-repeat;
-  image-rendering: pixelated;
-}
-.hwFig.c1 { background-position: 50% 0; }
-.hwFig.c2 { background-position: 91.67% 0; }
-button.shiftLine {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-  margin: 6px 0 2px;
-  padding: 4px 10px 4px 6px;
-  text-align: left;
-  min-height: 52px;
-}
-.shiftLine span { flex: 1; display: flex; flex-direction: column; gap: 2px; }
-.shiftLine b { font-size: 14px; }
-.shiftLine small { font-size: 12px; opacity: 0.8; }
-.shiftLine em { font-style: normal; font-size: 12px; text-decoration: underline; }
 .chip small.phase { font-size: 12px; }
 .grid button { position: relative; }
 .grid .fire {
@@ -701,10 +675,6 @@ body main .questList .qBoard h2:after { content: none; }
   box-shadow: none;
 }
 /* 현우 근무 줄: 한 줄로 납작하게 */
-button.shiftLine { min-height: 40px; margin: 6px 0 0; padding: 2px 10px 2px 4px; gap: 6px; }
-.shiftLine span { flex-direction: row; align-items: baseline; gap: 6px; min-width: 0; overflow: hidden; }
-.shiftLine b { font-size: 13px; white-space: nowrap; }
-.shiftLine small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 /* 전체 목록 펼치기: 얇은 띠 */
 button.listToggle { min-height: 36px; margin-top: 6px; font-size: 14px; }
 
