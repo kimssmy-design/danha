@@ -33,22 +33,22 @@ export function scene(tab, corner = "") {
     "단하의 하루",
   ][Math.max(0, tab)];
   return (
-    '<div class="landscape"><div class="titleboard">' +
+    // 제목 줄은 그림과 따로 둬서, 스크롤해도 위에 고정돼요
+    '<div class="titleboard">' +
     label +
     corner +
     "</div>" +
     (tab > 0
       ? ""
       : // 배경·집·가족을 따로 겹쳐 그리는 마당 (js/yard.js)
-        '<div class="garden" role="img" aria-label="선영, 단하, 현우와 검은 코숏, 뱅갈의 마당"><div class="yard">' +
+        '<div class="landscape"><div class="garden" role="img" aria-label="선영, 단하, 현우와 검은 코숏, 뱅갈의 마당"><div class="yard">' +
         yardHTML(clock()[0]) +
         "</div>" +
         Array.from(
           { length: 16 },
           (_, i) => '<i style="--x:' + i * 6 + "%;--d:-" + i * 1.7 + 's"></i>',
         ).join("") +
-        "</div>") +
-    "</div>"
+        "</div></div>")
   );
 }
 function weatherMenu() {

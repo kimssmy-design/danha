@@ -852,7 +852,11 @@ body dialog .bagHow small { color: #fff3d0; opacity: 0.9; }
 /* ── 단하의 하루 다듬기 ── */
 /* 위쪽 도구 줄 대신 제목 오른쪽 끝 ♪ */
 main > .tools { display: none; }
-.titleboard { position: relative; }
+/* 탭 제목 줄은 스크롤해도 맨 위에 고정 */
+.titleboard { position: sticky; top: env(safe-area-inset-top); z-index: 9; margin: 0 -14px; }
+/* 버튼으로 이동할 때 고정된 제목 줄에 가리지 않게 */
+html { scroll-padding-top: calc(56px + env(safe-area-inset-top)); }
+body .questList { scroll-margin-top: 0; }
 .titleboard button.soundCorner {
   position: absolute; right: 6px; top: 50%; transform: translateY(-50%);
   width: 36px; height: 36px; min-height: 36px; padding: 0; font-size: 18px; line-height: 1;
