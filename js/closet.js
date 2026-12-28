@@ -133,6 +133,27 @@ export function figure(o, who, size = 64) {
     ".webp);background-size:" + n * 100 + "% 100%;background-position:" + (n > 1 ? (i * 100) / (n - 1) : 0) + '% 0"></i>'
   );
 }
+// ── 단하 헤어 (드레스와 따로 골라요) ──
+// 그림: art/holding/h{헤어}_{드레스}.webp · 0 = 원래 머리(danha_*)
+export const HAIRS = [
+  { name: "원래 머리", price: 0 },
+  { name: "생머리", price: 10 },
+  { name: "웨이브", price: 10 },
+  { name: "쁠리에", price: 20 },
+  { name: "오로라핑", price: 20 },
+];
+const hairNow = () => (HAIRS[state().hair] ? state().hair : 0);
+const hairOwned = (h) => !h || (state().hairs || []).includes(h);
+// 지금 입은 드레스 번호 (0 = 기본 옷)
+const dressNo = () => {
+  const m = /^dress(\d)$/.exec((state().wear || {}).d || "");
+  return m ? +m[1] + 1 : 0;
+};
+export const danhaArt = (h = hairNow(), d = dressNo()) => (h ? "h" + h : "danha") + "_" + d;
+// 손잡은 단하 그림에서 단하만 크게 (head: 머리만)
+const hairFig = (h, d, size, head = "") =>
+  '<i class="pxFig pxHair ' + head + '" aria-hidden="true" style="--sz:' + size + "px;background-image:url(art/holding/" + danhaArt(h, d) + '.webp)"></i>';
+
 const NAMES = { 0: "선영", 1: "현우", d: "단하" };
 const SEASON_LAND = ["spring", "summer", "autumn", "winter"];
 const people = (o) => o.cells.filter((w) => w !== null);
@@ -140,8 +161,62 @@ const isOn = (o) => people(o).every((w) => (state().wear || {})[w] === o.id);
 
 // 옷장 = 레트로 게임 "장비 화면"
 // 위: 계절 마당 무대에 고른 옷을 미리 입혀 보기 · 가운데: 아이템 칸 · 아래: 버튼 하나
-// tab 0 단하 드레스 / 1 커플·가족 옷, sel 고른 칸 번호
+// tab 0 단하 드레스 / 1 커플·가족 옷 / 2 단하 헤어, sel 고른 칸 번호
+const tabs = (tab) =>
+  '<div class="gTabs" role="tablist">' +
+  ["드레스", "헤어", "커플"].map((n, i) => { const t = [0, 2, 1][i]; return btn(n, () => closet(t), t === tab ? "on" : ""); }).join("") +
+  '<span class="gWallet">' + gem + " " + balance() + "</span></div>";
+const land = () => '<div class="gStage" style="background-image:url(art/land/' + SEASON_LAND[seasonNow()] + '.webp)">';
+const cant = (price) => '<button type="button" class="wide gAct" disabled>' + gem + " " + price + " · 보석 " + (price - balance()) + "개 더 모아요</button>";
+
+function hairTab(sel) {
+  const rev = state().revision,
+    h = sel ?? hairNow(),
+    o = HAIRS[h],
+    on = h === hairNow(),
+    // 커플 옷에는 새 헤어 그림이 없어서 원래 머리로 보여요
+    pair = /^(spring|summer|autumn|winter|family)$/.test((state().wear || {}).d || "");
+  modal(
+    "👗 옷장",
+    '<div class="gCloset">' + tabs(2) +
+      land() + hairFig(h, dressNo(), 172) + (on ? '<span class="gBadge">하는 중</span>' : "") + "</div>" +
+      '<div class="gPlate"><b>' + o.name + "</b><small>" + (pair ? "커플 옷을 벗으면 보여요" : "단하 헤어") + "</small></div>" +
+      '<div class="gSlots gHairs" role="listbox" aria-label="헤어 고르기">' +
+      HAIRS.map((x, i) =>
+        btn(
+          '<span class="gThumb">' + hairFig(i, 0, 60, "head") + "</span>" +
+            (i === hairNow() ? '<i class="gMark on">★</i>' : hairOwned(i) ? '<i class="gMark">✓</i>' : '<i class="gPrice">' + gem + x.price + "</i>"),
+          () => closet(2, i),
+          "gSlot" + (i === h ? " sel" : ""),
+        ),
+      ).join("") +
+      "</div>" +
+      (on
+        ? '<button type="button" class="wide gAct" disabled>지금 이 머리예요 ★</button>'
+        : hairOwned(h)
+          ? btn("이 머리로 바꾸기 ✨", () => setHair(h, rev), "wide primary gAct")
+          : balance() < o.price
+            ? cant(o.price)
+            : btn(gem + " " + o.price + " 사고 바꾸기", () => setHair(h, rev), "wide primary gAct")) +
+      "</div>",
+  );
+}
+async function setHair(h, rev) {
+  if (!hairOwned(h) && balance() < HAIRS[h].price) throw Error("보석이 " + (HAIRS[h].price - balance()) + "개 부족해요");
+  await mutate((v) => {
+    if (v.revision !== rev) throw Error("옷장을 다시 열어 주세요");
+    v.hairs ??= [];
+    if (h && !v.hairs.includes(h)) {
+      v.hairs.push(h);
+      v.spent = (v.spent || 0) + HAIRS[h].price;
+    }
+    v.hair = h;
+  });
+  closet(2, h);
+}
+
 export function closet(tab = 0, sel = null) {
+  if (tab === 2) return hairTab(sel);
   const list = OUTFITS.filter((o) => (tab ? o.file !== "outfit_danha" : o.file === "outfit_danha")),
     rev = state().revision;
   // 처음 열면 지금 입은 옷(없으면 첫 칸)을 골라 둬요
@@ -152,8 +227,11 @@ export function closet(tab = 0, sel = null) {
     money = balance(),
     short = o.price - money;
   const stage =
-    '<div class="gStage" style="background-image:url(art/land/' + SEASON_LAND[seasonNow()] + '.webp)">' +
-    people(o).map((w) => figure(o, w, w === D ? (tab ? 124 : 196) : 150)).join("") +
+    land() +
+    // 새 헤어를 했으면 드레스도 그 머리로 입혀 봐요
+    (!tab && hairNow()
+      ? hairFig(hairNow(), o.cell + 1, 172)
+      : people(o).map((w) => figure(o, w, w === D ? (tab ? 124 : 196) : 150)).join("")) +
     (on ? '<span class="gBadge">입는 중</span>' : "") +
     "</div>" +
     '<div class="gPlate"><b>' + o.name + "</b><small>" + o.tag + "</small></div>";
@@ -175,16 +253,12 @@ export function closet(tab = 0, sel = null) {
     : have
       ? btn("입기 ✨", () => dress(o, true, tab, sel, rev), "wide primary gAct")
       : short > 0
-        ? '<button type="button" class="wide gAct" disabled>' + gem + " " + o.price + " · 보석 " + short + "개 더 모아요</button>"
+        ? cant(o.price)
         : btn(gem + " " + o.price + " 사고 입기", () => buy(o, tab, sel, rev), "wide primary gAct");
   modal(
     "👗 옷장",
     '<div class="gCloset">' +
-      '<div class="gTabs" role="tablist">' +
-      btn("단하 드레스", () => closet(0), tab ? "" : "on") +
-      btn("커플 · 가족", () => closet(1), tab ? "on" : "") +
-      '<span class="gWallet">' + gem + " " + money + "</span>" +
-      "</div>" +
+      tabs(tab) +
       stage +
       slots +
       action +

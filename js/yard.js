@@ -5,7 +5,7 @@
 import { villageData } from "./store.js";
 import { phase } from "./shift.js";
 import { yardStage } from "./house.js";
-import { decorDone } from "./closet.js";
+import { decorDone, danhaArt } from "./closet.js";
 
 const LAND = ["spring", "summer", "autumn", "winter"];
 const art = (path) => "art/" + path + ".webp";
@@ -18,6 +18,7 @@ function img(file, x, h, bottom, cls = "", maxW = 45) {
 }
 // 가족 그림은 같은 크기(1900×900)의 투명 레이어를 사람별로 겹쳐요 (art/holding)
 //  cats = 고양이 둘 · mom_* / dad_* / kid_* = 사람별 옷 · danha_0~7 = 단하 기본·드레스
+//  h1~4_0~7 = 단하 헤어 4종 × 기본·드레스
 //  옷장에서 입힌 옷이 사람마다 따로 반영돼요 (섞어 입어도 손 위치가 맞아요)
 const wear = () => villageData().wear || {};
 const MOM = { spring: "mom_spring", autumn: "mom_autumn", family: "mom_family" },
@@ -25,13 +26,16 @@ const MOM = { spring: "mom_spring", autumn: "mom_autumn", family: "mom_family" }
   KID = { spring: "kid_spring", summer: "kid_summer", autumn: "kid_autumn", winter: "kid_winter", family: "kid_family" };
 function layers(duty) {
   const w = wear(),
-    dress = /^dress(\d)$/.exec(w.d || "");
+    kid = KID[w.d] || danhaArt(),
+    // 새 헤어는 길어서 엄마·아빠 손을 가리지 않게 단하를 먼저(뒤에) 그려요
+    back = /^h\d/.test(kid);
   return [
     "cats",
+    ...(back ? [kid] : []),
     MOM[w[0]] || "mom_base",
     // 근무 중에는 근무복이 먼저예요
     duty ? "dad_duty" : DAD[w[1]] || "dad_base",
-    dress ? "danha_" + (+dress[1] + 1) : KID[w.d] || "danha_0",
+    ...(back ? [] : [kid]),
   ];
 }
 export function yardHTML(s) {

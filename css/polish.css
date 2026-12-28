@@ -1209,3 +1209,13 @@ body .chip { position: relative; gap: 6px; padding: 3px 6px 9px; }
 @media (max-height: 800px) and (max-width: 599px) { .rmGrid:has(.rmTile:nth-child(13)) { grid-template-columns: repeat(5, minmax(0, 1fr)); } .rmGrid:has(.rmTile:nth-child(13)) b { font-size: 10px; letter-spacing: -0.5px; } }
 /* 빠르게 넘겨 끝에 닿을 때 안드로이드가 화면을 고무줄처럼 늘리는 효과 끄기 */
 html, body { overscroll-behavior-y: none; }
+
+/* ── 옷장: 단하 헤어 ── 손잡은 그림(1900×900)에서 단하만 잘라 보여줘요 */
+.pxHair { background-size: 267.6% auto; background-position: 45.4% 84%; }
+.pxHair.head { background-size: 395.8% auto; background-position: 46.8% 41.7%; }
+.gStage .pxHair { margin: 0 0 -4px; }
+.gSlots.gHairs { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.gSlots.gHairs .gThumb { align-items: flex-start; }
+.gSlots.gHairs .pxFig { margin: 0; }
+/* 짧은 화면(S24)에서 커플 옷 탭도 스크롤 없이 */
+@media (max-height: 720px) and (max-width: 599px) { .gStage:has(~ .gPairs) { height: 146px; } .gSlots.gPairs button.gSlot { height: 68px; } }
