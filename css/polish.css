@@ -1203,3 +1203,7 @@ body .chip { position: relative; gap: 6px; padding: 3px 6px 9px; }
   body button.rgTile { min-height: 0; padding: 2px 2px 5px; gap: 0; }
   .rgTile .rgIcon { width: 31px; height: 29px; }
 }
+/* 짧은 화면(S24 등)에서 가구가 세 줄이어도 스크롤이 안 생기게 */
+@media (max-height: 720px) and (max-width: 599px) { .rmGrid { gap: 3px; } .rmGrid .rmTile { height: 60px; } .rmTile img { height: 24px; } }
+/* 주방처럼 13칸이 넘으면 한 줄에 5칸씩 */
+@media (max-height: 800px) and (max-width: 599px) { .rmGrid:has(.rmTile:nth-child(13)) { grid-template-columns: repeat(5, minmax(0, 1fr)); } .rmGrid:has(.rmTile:nth-child(13)) b { font-size: 10px; letter-spacing: -0.5px; } }

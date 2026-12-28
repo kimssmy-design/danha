@@ -5,7 +5,7 @@ import { stats, rows, leveling, levelOf, villageXp, xpTo } from "./game.js";
 import { testing } from "./mode.js";
 import { decorOverlay, closet } from "./closet.js";
 import { pieces, findPiece, tier, picture, width } from "./furniture.js";
-import { rooms as roomDecor, danhaCredit } from "./rooms.js";
+import { rooms as roomDecor } from "./rooms.js";
 const steps = [1, 5, 10, 15, 20, 30, 40, 50, 70, 100],
   rooms = "거실 주방 단하방 고양이방 서재 온실 다락방 별채 호숫가 농장".split(
     " ",
@@ -35,8 +35,6 @@ const stage = () => steps.filter((n) => n <= level()).length - 1;
 export const yardStage = () => Math.max(1, stage() + 1);
 export const balance = () =>
   (state().credit || 0) +
-  // 예전 단하방 가구 중 새 방에 없는 것(화분·소파·4~5단계)에 쓴 보석은 돌려받은 걸로 계산해요
-  danhaCredit() +
   rows("done").reduce((n, x) => n + (x.gems || 0), 0) +
   rows("bonus").reduce((n, x) => n + x.gems, 0) +
   rows("wish").reduce((n, x) => n + (x.gems || 0), 0) +
