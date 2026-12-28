@@ -361,7 +361,7 @@ select {
 }
 dialog {
   max-height: 85dvh;
-  overscroll-behavior: contain;
+  overscroll-behavior: none;
 }
 .intro .players button span {
   display: block;

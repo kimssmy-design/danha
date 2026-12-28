@@ -1207,3 +1207,5 @@ body .chip { position: relative; gap: 6px; padding: 3px 6px 9px; }
 @media (max-height: 720px) and (max-width: 599px) { .rmGrid { gap: 3px; } .rmGrid .rmTile { height: 60px; } .rmTile img { height: 24px; } }
 /* 주방처럼 13칸이 넘으면 한 줄에 5칸씩 */
 @media (max-height: 800px) and (max-width: 599px) { .rmGrid:has(.rmTile:nth-child(13)) { grid-template-columns: repeat(5, minmax(0, 1fr)); } .rmGrid:has(.rmTile:nth-child(13)) b { font-size: 10px; letter-spacing: -0.5px; } }
+/* 빠르게 넘겨 끝에 닿을 때 안드로이드가 화면을 고무줄처럼 늘리는 효과 끄기 */
+html, body { overscroll-behavior-y: none; }

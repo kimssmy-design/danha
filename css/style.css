@@ -27,7 +27,7 @@ footer {
   padding: 16px;
 }
 main {
-  min-height: 100dvh;
+  min-height: 100svh;
   padding-bottom: calc(160px + env(safe-area-inset-bottom));
   overflow-wrap: anywhere;
 }

@@ -50,7 +50,7 @@ dialog > header button {
 .modalBody {
   min-height: 0;
   overflow-y: auto;
-  overscroll-behavior: contain;
+  overscroll-behavior: none;
   padding: 9px 9px 15px;
   word-break: keep-all;
   font-size: 15px;
