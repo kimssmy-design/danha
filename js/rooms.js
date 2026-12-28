@@ -9,7 +9,7 @@ import { villageData as state, mutate, actor } from "./store.js";
 import { balance, level, decorate } from "./house.js";
 
 // 가격(보석): 작은 소품 S · 중간 M · 큰 가구 L — 1단계는 하루 만에, 3단계는 1~2주 모아서 사는 정도
-const PRICE = { D: [3, 6, 10, 15, 20], S: [3, 8, 15], M: [5, 12, 25], L: [8, 18, 35] };
+const PRICE = { D3: [3, 6, 10], D1: [10], S: [3, 8, 15], M: [5, 12, 25], L: [8, 18, 35] };
 
 const ROOMS = {
   living: {
@@ -63,17 +63,22 @@ const ROOMS = {
     name: "단하방",
     dir: "danha-room",
     store: "danhaTiers",
-    size: [1586, 992],
+    size: [1585, 992],
     open: () => level() >= 10,
     lock: "마을 Lv.10 (단하방 증축)에서 열려요",
-    // 침대는 새로 그린 그림, 나머지는 상점 그림(shop.png)에서 흰 바탕만 뺀 사본이에요 · 5단계
+    // 새 방이라 예전에 옮겨 둔 자리는 쓰지 않아요 (기록은 남아 있어요)
+    pos: "danha2",
+    // 그림 이름: bed1 · bed2 · bed3 (옷장은 예전 드레스, 그림책은 예전 책장 기록을 이어 써요)
+    file: (key, t) => (({ dress: "closet", book: "books" })[key] || key) + t,
     items: [
-      ["book", "책장", "D", 320, 730, [270, 296, 290, 323, 354]],
-      ["plant", "꽃 화분", "D", 610, 745, [150, 180, 191, 221, 250]],
-      ["bed", "침대", "D", 1330, 750, 382],
-      ["house", "인형집", "D", 250, 978, [268, 296, 318, 370, 396]],
-      ["sofa", "소파", "D", 705, 970, [307, 368, 374, 407, 455]],
-      ["dress", "드레스", "D", 1065, 982, [205, 241, 260, 302, 338]],
+      ["rug", "러그", "D3", 790, 982, 470],
+      ["dress", "옷장", "D3", 255, 748, [272, 286, 300]],
+      ["book", "그림책장", "D1", 545, 750, 236],
+      ["desk", "책상", "D3", 865, 756, [300, 312, 330]],
+      ["bed", "침대", "D3", 1300, 768, [372, 396, 430]],
+      ["house", "인형집", "D1", 190, 978, 278],
+      ["toy", "인형", "D3", 790, 925, [160, 176, 176]],
+      ["horse", "흔들목마", "D1", 1120, 980, 268],
     ],
   },
   hyunwoo: {
@@ -124,16 +129,36 @@ function item(room, row) {
     key, name, need,
     prices: PRICE[size],
     // 간식처럼 다른 가구 위에 놓이는 건 높이(y)를 그 가구 단계에 맞춰요
-    parts: (t, base) => [[key + "_" + t, at(x, t), at(y, base || t), at(w, t), h ? at(h, t) : null]],
+    parts: (t, base) => [[ROOMS[room].file?.(key, t) || key + "_" + t, at(x, t), at(y, base || t), at(w, t), h ? at(h, t) : null]],
   };
 }
 const items = (room) => ROOMS[room].items.map((r) => item(room, r));
-const tiersOf = (room, v = state()) => v[ROOMS[room].store] || {};
 const max = (it) => it.prices.length;
+// 지금 단계 (예전 단하방은 5단계까지 있어서, 새 최고 단계를 넘으면 최고 단계로 봐요)
+const tiersOf = (room, v = state()) => {
+  const t = v[ROOMS[room].store] || {};
+  return Object.fromEntries(items(room).map((it) => [it.key, Math.min(max(it), t[it.key] || 0)]));
+};
+// 예전 단하방(5단계 · 화분 · 소파)에 쓴 보석 중 새 방에 없는 만큼은 돌려줘요.
+// 가족 기록은 고치지 않고 계산만 해요. 예전 가격: 3 · 6 · 10 · 15 · 20
+const OLD_DANHA = [3, 6, 10, 15, 20],
+  OLD_KEYS = ["book", "plant", "bed", "house", "sofa", "dress"];
+export function danhaCredit(v = state()) {
+  const old = v.danhaTiers || {},
+    now = items("danha"),
+    sum = (l, n) => l.slice(0, n).reduce((a, b) => a + b, 0);
+  return OLD_KEYS.reduce((all, k) => {
+    const it = now.find((x) => x.key === k),
+      n = old[k] || 0;
+    // 새로 산 1단계짜리(그림책장 · 인형집)는 돌려줄 것이 없어요
+    return all + Math.max(0, sum(OLD_DANHA, n) - (it ? sum(it.prices, n) : 0));
+  }, 0);
+}
+const posKey = (room, key) => (ROOMS[room].pos || room) + ":" + key;
 
 // 옮긴 자리 (원본 픽셀만큼 비켜 놓기). 받침 가구(책상, 식탁…)를 옮기면 위의 소품도 같이 따라가요
 const shiftOf = (room, it, list = items(room)) => {
-  const own = state().roomPos?.[room + ":" + it.key] || [0, 0],
+  const own = state().roomPos?.[posKey(room, it.key)] || [0, 0],
     base = it.need ? list.find((x) => x.key === it.need) : null,
     b = base ? shiftOf(room, base, list) : [0, 0];
   return [own[0] + b[0], own[1] + b[1]];
@@ -217,7 +242,7 @@ export function rooms(room = "living", sel = null) {
       "</div>" +
       scene(room, open && it && n < max(it) && needOK ? it.key : null) +
       '<div class="rmBar"><span class="rmGem">' + gem + " " + balance() + "</span><small>" + done + "/" + list.length + " 완성</small>" +
-      (it && state().roomPos?.[room + ":" + it.key] && mine
+      (it && state().roomPos?.[posKey(room, it.key)] && mine
         ? btn("↺ 제자리", () => place(it.key, null), "rmOld")
         : btn("★ 소품", () => decorate(), "rmOld")) +
       "</div>" +
@@ -243,8 +268,8 @@ export function rooms(room = "living", sel = null) {
   async function place(key, d) {
     await mutate((v) => {
       v.roomPos ??= {};
-      if (d) v.roomPos[room + ":" + key] = d;
-      else delete v.roomPos[room + ":" + key];
+      if (d) v.roomPos[posKey(room, key)] = d;
+      else delete v.roomPos[posKey(room, key)];
     });
     rooms(room, key);
   }
@@ -266,7 +291,7 @@ export function rooms(room = "living", sel = null) {
     clearTimeout(timer);
     timer = setTimeout(() => {
       const box = el.getBoundingClientRect(),
-        own = state().roomPos?.[room + ":" + key] || [0, 0];
+        own = state().roomPos?.[posKey(room, key)] || [0, 0];
       drag = { key, imgs: [...el.querySelectorAll('[data-k="' + key + '"]')], own, sx: W / box.width, sy: H / box.height, d: own };
       // 위에 놓인 소품도 같이 움직여요
       const kids = list.filter((x) => x.need === key).map((x) => x.key);
