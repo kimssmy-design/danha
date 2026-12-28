@@ -7,7 +7,7 @@ import { decorOverlay, closet } from "./closet.js";
 import { pieces, findPiece, tier, picture, width } from "./furniture.js";
 import { rooms as roomDecor } from "./rooms.js";
 const steps = [1, 5, 10, 15, 20, 30, 40, 50, 70, 100],
-  rooms = "거실 주방 단하방 고양이방 서재 온실 다락방 별채 호숫가 농장".split(
+  rooms = "거실 주방 단하방 선영방 서재 온실 다락방 별채 호숫가 농장".split(
     " ",
   );
 const shops =

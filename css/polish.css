@@ -1219,3 +1219,8 @@ html, body { overscroll-behavior-y: none; }
 .gSlots.gHairs .pxFig { margin: 0; }
 /* 짧은 화면(S24)에서 커플 옷 탭도 스크롤 없이 */
 @media (max-height: 720px) and (max-width: 599px) { .gStage:has(~ .gPairs) { height: 146px; } .gSlots.gPairs button.gSlot { height: 68px; } }
+/* 방 탭 5개: 아직 안 열린 방은 구석에 작은 자물쇠 */
+.rmTabs button.shut { position: relative; color: #a08463; }
+.rmTabs button.shut::after { content: "🔒"; position: absolute; top: -6px; right: -3px; font-size: 11px; line-height: 1; }
+/* 폴드를 펼치면 주방(13칸)은 한 줄에 7칸 */
+@media (min-width: 600px) { .rmGrid:has(.rmTile:nth-child(13)) { grid-template-columns: repeat(7, minmax(0, 1fr)); } }
