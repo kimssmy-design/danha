@@ -1236,3 +1236,7 @@ html, body { overscroll-behavior-y: none; }
   .pullDot.spin { animation: pullSpin 0.6s steps(8) infinite; }
   @keyframes pullSpin { to { rotate: 360deg; } }
 }
+/* 긴 헤어를 했을 때: 단하 팔만 잘라서 엄마·아빠 손 위에 올려요 (1900×900 그림 기준) */
+.garden .yard .family img.hands {
+  clip-path: polygon(33.7% 55.9%, 43.7% 55.9%, 43.7% 63.5%, 53.3% 63.5%, 53.3% 55.9%, 63.7% 55.9%, 63.7% 63.6%, 33.7% 63.6%);
+}

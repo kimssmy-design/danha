@@ -35,7 +35,8 @@ function layers(duty) {
     MOM[w[0]] || "mom_base",
     // 근무 중에는 근무복이 먼저예요
     duty ? "dad_duty" : DAD[w[1]] || "dad_base",
-    ...(back ? [] : [kid]),
+    // 손은 엄마·아빠 손 위로: 같은 드레스의 기본 그림에서 팔만 보여줘요 (css .hands)
+    back ? danhaArt(0) : kid,
   ];
 }
 export function yardHTML(s) {
@@ -49,7 +50,7 @@ export function yardHTML(s) {
     (decorDone(s) ? img("decor/" + s, 86, 30, 4, "ornament") : "") +
     // 근무 중에는 아빠가 근무복, 단하는 옷장에서 입힌 드레스
     '<div class="family">' +
-    layers(duty).map((n) => '<img src="' + art("holding/" + n) + '" alt="">').join("") +
+    layers(duty).map((n, i, l) => '<img src="' + art("holding/" + n) + '" alt=""' + (i === l.length - 1 && /^h\d/.test(l[1]) ? ' class="hands"' : "") + ">").join("") +
     "</div>"
   );
 }
