@@ -8,6 +8,7 @@ import { btn, modal, money, form } from "./ui.js";
 import { rewards } from "./quests.js";
 import { CATEGORIES } from "./categories.js";
 import { moodZone } from "./mood.js";
+import { closet } from "./closet.js";
 export function panel() {
   return (
     '<section class="rpg">' +
@@ -27,7 +28,7 @@ export function panel() {
     // 집 그림 위에 먼지·설거지 소품이 떠 있어도 바로 들어갈 수 있게 따로 둔 버튼
     '<div class="homeGo">' +
     btn("🏠 꾸미기", () => roomDecor()) +
-    btn("🏪 상점", () => village()) +
+    btn("👗 옷장", () => closet()) +
     btn(trailButton()[0], attendance, trailButton()[1]) +
     "</div>" +
     moodZone() +

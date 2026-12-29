@@ -83,16 +83,27 @@ export function rewards(p, view = "") {
   const a = stats(p),
     claim = pending(p),
     mine = p === registered;
-  const act = async (v) => {
-    if (v.status === "대기") {
-      const id =
-        "request_" +
-        p +
-        "_" +
-        data.filter((x) => x.c === "claims" && x.owner === p).length;
-      await save({ ...v, id }, false, true);
-    } else await save(v);
-    dialog.close();
+  // 말로 이야기하고 돈을 받은 뒤 누르면 1,000P를 쓰고 기록이 남아요 (승인 없음)
+  const receive = async () => {
+    if (stats(p).coins < 1000) throw Error("포인트가 아직 모자라요");
+    if (!confirm("5만 원을 받았나요? 1,000P를 써요.")) return;
+    const paid = { c: "claims", owner: p, status: "지급", coins: -1000, time: now(), date: today() };
+    // 예전에 신청해 둔 게 있으면 그 기록을 그대로 마무리해요
+    if (claim) await save({ ...claim, ...paid });
+    else {
+      const last = Math.max(-1, ...data.filter((x) => x.c === "claims" && x.owner === p).map((x) => +x.id.split("_")[2] || 0));
+      await save({ ...paid, id: "request_" + p + "_" + (last + 1) }, false, true);
+    }
+    rewards(p);
+  };
+  // 잘못 눌렀으면 그날 안에는 되돌릴 수 있어요
+  const paidToday = data
+    .filter((x) => x.c === "claims" && x.owner === p && x.status === "지급" && x.date === today())
+    .sort((x, y) => y.time - x.time)[0];
+  const undoPay = async () => {
+    if (!confirm("방금 기록을 지우고 1,000P를 돌려받을까요?")) return;
+    await save(paidToday, true);
+    rewards(p);
   };
   const card = (x = { type: "card", owner: registered }) =>
     form("나에게 주는 상", x, [["title", "상 (예: 혼자 카페 1시간, 갖고 싶던 것)"]], (v) => save(v));
@@ -102,20 +113,10 @@ export function rewards(p, view = "") {
     goal = 1000,
     pct = Math.min(100, Math.round((pts / goal) * 100)),
     ready = Math.floor(pts / goal);
-  const payBtn = claim
-    ? mine
-      ? '<p class="rwNote">⏳ 상대 승인 대기 중</p>'
-      : '<div class="rwBtns">' +
-        btn("5만 원 지급 승인", () => {
-          if (stats(p).coins < 1000) throw Error("잔액 부족");
-          return act({ ...claim, status: "지급", coins: -1000, time: now(), date: today() });
-        }, "on") +
-        btn("거절", () => act({ ...claim, status: "거절" })) +
-        "</div>"
-    : mine && pts >= goal
-      ? btn("💸 5만 원으로 바꾸기", () =>
-          act({ c: "claims", owner: p, time: now(), status: "대기", date: today() }), "on rwPay")
-      : "";
+  const payBtn = !mine
+    ? ""
+    : (pts >= goal ? btn("💸 5만 원 받았어요", receive, "on rwPay") : "") +
+      (paidToday ? '<p class="rwNote rwPaid">오늘 5만 원 받음 ✓ ' + btn("↺ 되돌리기", undoPay, "plain") + "</p>" : "");
   // ── 소원권: 선영이 주간 목표를 채운 주마다 한 장씩 ──
   const wishes = rows("wish").sort((x, y) => y.time - x.time);
   const coupon = wishes.find((x) => x.wishes?.[p] !== null && !rows("wishuse").some((u) => u.id === WISH_USE(x, p)));
@@ -134,7 +135,7 @@ export function rewards(p, view = "") {
             .slice(0, 4),
           (x) =>
             "<span>" + esc(x.date.slice(5)) + " " +
-            (x.type === "wish" ? "🎁 소원: " + esc(x.wishes?.[p]) : x.c === "weeks" ? "(이전 규칙) " + esc(x.title) : "💸 5만 원 " + esc(x.status)) +
+            (x.type === "wish" ? "🎁 소원: " + esc(x.wishes?.[p]) : x.c === "weeks" ? "(이전 규칙) " + esc(x.title) : "💸 5만 원 " + esc({ 지급: "받음", 대기: "아직 안 받음" }[x.status] || x.status)) +
             "</span>",
           "아직 기록이 없어요",
         ) +
@@ -234,9 +235,6 @@ export function dashboard() {
     chip(0) +
     chip(1) +
     "</div>" +
-    (pending(1 - registered)
-      ? btn("용돈 신청 도착 · 확인", () => rewards(1 - registered), "wide on")
-      : "") +
     "</div>"
   );
 }

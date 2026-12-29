@@ -6,7 +6,7 @@
 //  (거실의 트리·소파·피아노는 예전 거실 가구 기록 livingTiers 를 그대로 이어 써요)
 import { gem, btn, modal, dialog } from "./ui.js";
 import { villageData as state, mutate, actor } from "./store.js";
-import { balance, level, decorate } from "./house.js";
+import { balance, level } from "./house.js";
 
 // 가격(보석): 작은 소품 S · 중간 M · 큰 가구 L — 1단계는 하루 만에, 3단계는 1~2주 모아서 사는 정도
 const PRICE = { D: [3, 6, 10, 15, 20], D3: [3, 6, 10], D1: [10], S: [3, 8, 15], M: [5, 12, 25], L: [8, 18, 35] };
@@ -213,7 +213,8 @@ function thumb(room, it) {
 }
 
 // 방 꾸미기 창: 위 = 방 그림, 가운데 = 가구 칸, 아래 = 버튼 하나
-export function rooms(room = "living", sel = null) {
+// pv: 고른 가구의 다음 단계를 방 안에 미리 보여주기 (👀 미리보기를 눌렀을 때만)
+export function rooms(room = "living", sel = null, pv = false) {
   const R = ROOMS[room],
     t = tiersOf(room),
     list = items(room),
@@ -233,8 +234,8 @@ export function rooms(room = "living", sel = null) {
   else if (n >= max(it)) action = '<p class="rmNote">' + it.name + " 최고 단계 ✓" + (mine ? " · 길게 누르면 옮겨요" : "") + "</p>";
   else if (!needOK) action = '<p class="rmNote">🔒 ' + list.find((x) => x.key === it.need).name + "부터 놓아 주세요</p>";
   else
-    action = btn(
-      (gift ? "🎁 " : "") + it.name + " " + (n ? n + 1 + "단계로 " + (gift ? "선물" : "강화") : gift ? "선물하기" : "놓기") + " · " + gem + " " + price,
+    action = '<div class="rmAct">' + btn(pv ? "그만" : "미리보기", () => rooms(room, it.key, !pv), pv ? "on" : "") + btn(
+      (gift ? "🎁 선물" : n ? "강화" : "놓기") + " · " + gem + " " + price,
       async () => {
         if (balance() < price) throw Error("보석이 " + (price - balance()) + "개 부족해요");
         await mutate((v) => {
@@ -246,18 +247,18 @@ export function rooms(room = "living", sel = null) {
         });
         rooms(room, it.key);
       },
-      "wide primary rmBuy",
-    );
+      "primary rmBuy",
+    ) + "</div>";
   modal(
     "🏠 방 꾸미기",
     '<div class="rmTabs">' +
       ORDER.map((k) => btn(ROOMS[k].name.replace(/(?<=..)방$/, ""), () => rooms(k), (k === room ? "on" : "") + (ROOMS[k].open() ? "" : " shut"))).join("") +
       "</div>" +
-      scene(room, open && it && n < max(it) && needOK ? it.key : null) +
+      scene(room, pv && open && it && n < max(it) && needOK ? it.key : null) +
       '<div class="rmBar"><span class="rmGem">' + gem + " " + balance() + "</span><small>" + done + "/" + list.length + " 완성</small>" +
       (it && state().roomPos?.[posKey(room, it.key)] && mine
         ? btn("↺ 제자리", () => place(it.key, null), "rmOld")
-        : btn("★ 소품", () => decorate(), "rmOld")) +
+        : "") +
       "</div>" +
       '<div class="rmGrid">' +
       list

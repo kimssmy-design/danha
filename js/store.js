@@ -135,7 +135,7 @@ export async function save(row, remove = false, create = false) {
   if (demo) {
     data = await edit((data) => {
       const old = data.find((x) => x.id === id && x.c === c);
-      if (c === "claims" && old && old.status !== "대기")
+      if (c === "claims" && old && old.status !== "대기" && !remove)
         throw Error("이미 처리된 신청이에요");
       if (create && old) throw Error("이미 처리됐어요");
       const next = data.filter((x) => x !== old);

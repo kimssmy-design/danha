@@ -122,7 +122,6 @@ export function attendance() {
       const now = trail(v);
       if (!now.open) throw Error("이미 받은 발자국이에요");
       v["trail" + who] = { day: now.last, n: now.next };
-      if (now.next >= EVERY) v.stamp = true;
       v.credit = (v.credit || 0) + now.gems;
     });
     attendance();

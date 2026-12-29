@@ -93,7 +93,7 @@ async function keepFinds(q, n) {
     date: today(),
     time: now(),
     items: seasonItems().slice(0, n),
-    // 5분을 다 채우면 가족 보석 2개 (옷장·상점에서 써요)
+    // 5분을 다 채우면 가족 보석 2개 (옷장·방 꾸미기에서 써요)
     gems: n >= 5 ? 2 : 0,
   });
 }

@@ -83,7 +83,7 @@ export function bag(p = me) {
       "<div><i>" + itemIcon(seasonNow() + "-0", 24) + "</i><b>1분 = 1개</b><small>계절 아이템</small></div><span>▶</span>" +
       "<div><i>💎</i><b>5분 완주</b><small>가족 보석 +2</small></div>" +
       "</div>" +
-      '<p class="bagUse">🌲 한 계절 4가지를 가족이 다 모으면 <b>마당 장식</b>이 생겨요 · 💎 보석은 <b>옷장·상점</b>에서 써요</p>' +
+      '<p class="bagUse">🌲 한 계절 4가지를 가족이 다 모으면 <b>마당 장식</b>이 생겨요 · 💎 보석은 <b>옷장·방 꾸미기</b>에서 써요</p>' +
       [0, 1, 2, 3]
         .map(
           (s) =>

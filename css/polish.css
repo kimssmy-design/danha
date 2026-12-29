@@ -761,13 +761,7 @@ button.listToggle { min-height: 36px; margin-top: 6px; font-size: 14px; }
 }
 .livingShelf b { font-size: 13px; white-space: nowrap; }
 .livingShelf small { font-size: 12px; color: #5d7f2e; }
-.livingShelf .livingPic { width: 90%; height: 62px; object-fit: contain; image-rendering: pixelated; }
 .livingShelf button { width: 100%; min-height: 34px; padding: 0 2px; font-size: 13px; white-space: nowrap; }
-.room span:has(> .livingPic) { mix-blend-mode: normal; }
-.room .livingPic { display: block; width: 100%; pointer-events: none; image-rendering: pixelated; }
-.bag .livingPic { width: 100%; height: 44px; object-fit: contain; display: block; }
-/* 가구가 있는 방은 가족을 조금 작게 → 소파가 가려지지 않게 */
-.room:has(.livingPic) .residents { z-index: 2; transform: translateY(9%) scale(0.69); transform-origin: bottom; }
 
 /* ── 단하 · 육아 퀘스트: 체크 버튼 격자 ── */
 .bGrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 6px 0; }
@@ -952,7 +946,10 @@ body .chip { height: auto; }
 .rmTile.full { background: #e6f5dc; }
 .rmTile.lock img { filter: grayscale(1) opacity(.5); }
 .rmNote { margin: 6px 0 2px; text-align: center; font-size: 13px; }
-.rmBuy { margin-top: 6px; }
+/* 가구를 고르면: [미리보기] [놓기·강화] 한 줄 */
+.rmAct { display: flex; gap: 6px; margin-top: 6px; }
+.modalBody .rmAct button { flex: 0 0 auto; min-width: 0; margin: 0; padding-left: 6px; padding-right: 6px; white-space: nowrap; }
+.modalBody .rmAct .rmBuy { flex: 1 1 0; }
 .rmBar .rmOld { flex: none; min-height: 28px; padding: 2px 8px; font-size: 12px; white-space: nowrap; }
 @media (max-height: 800px) {
   .rmGrid .rmTile { height: 64px; }
@@ -1239,3 +1236,6 @@ html, body { overscroll-behavior-y: none; }
 .garden .yard .family img.hands {
   clip-path: polygon(33.7% 55.9%, 43.7% 55.9%, 43.7% 63.5%, 53.3% 63.5%, 53.3% 55.9%, 63.7% 55.9%, 63.7% 63.6%, 33.7% 63.6%);
 }
+/* 용돈을 받은 날: 되돌리기 */
+.modalBody .rwPaid { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.modalBody .rwPaid button { flex: none; min-height: 30px; margin: 0; padding: 0 6px; font-size: 13px; }
