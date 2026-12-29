@@ -27,7 +27,7 @@ import { startRow, startTask, minutesFor, usual, avoided, splitTask, toast, bag,
 import { danhaLook } from "./closet.js";
 import { ROOM_ICON, sprite, harvest, gain } from "./juice.js";
 import { dayEnd, evening } from "./dayend.js";
-import { phase, PHASE, onDay, schedule, seedBaby } from "./shift.js";
+import { phase, PHASE, away, onDay, schedule, seedBaby } from "./shift.js";
 let filter = 0,
   room = "", // 펼친 방 ("" = 모두 접음, "all" = 전체 목록)
   weekOpen = false, // 방 안의 "이번 주 안에" 펼침 여부
@@ -208,7 +208,7 @@ export function rewards(p, view = "") {
   );
 }
 export function questJump(draw) {
-  const list = worklist().filter((q) => !q.freq && [me, 2].includes(q.who) && !optional(q));
+  const list = worklist().filter((q) => !q.freq && [me, 2].includes(q.who) && !optional(q) && !atWork());
   const finished = list.filter((q) => done(q, me)).length;
   return btn(
     list.length
@@ -636,8 +636,10 @@ function pickLinks() {
 }
 // ── 장소로 묶은 집안일: 방 버튼 8칸 → 누른 방의 일만 바로 아래에 ──
 // 오늘 내가 할 남은 일 (하고 싶을 때·접어 둔 일·주간은 빼요)
+// 현우 근무날에는 집에 없으니 숫자도 쉬어요
+const atWork = () => me === 1 && away();
 const leftIn = (list) =>
-  list.filter((q) => !q.freq && [me, 2, 3].includes(q.who) && !optional(q) && !done(q, me) && !folded(q, me)).length;
+  atWork() ? 0 : list.filter((q) => !q.freq && [me, 2, 3].includes(q.who) && !optional(q) && !done(q, me) && !folded(q, me)).length;
 function roomGrid(draw) {
   const list = worklist();
   return (
@@ -649,8 +651,8 @@ function roomGrid(draw) {
           clear = mine.length > 0 && mine.every((q) => optional(q) || done(q, 0) || done(q, 1));
         return btn(
           '<i class="rgIcon" aria-hidden="true" style="' + ROOM_ICON[k] + '"></i><b>' + name + "</b>" +
-            // 현우 화면에는 남은 숫자를 보여주지 않아요 (재촉 없음)
-            (clear ? '<em class="ok">✔</em>' : left && me === 0 ? "<em>" + left + "</em>" : ""),
+            // 오늘 내가 할 남은 개수 (현우도 자기 몫이 보여요)
+            (clear ? '<em class="ok">✔</em>' : left ? "<em>" + left + "</em>" : ""),
           () => {
             room = room === k ? "" : k;
             weekOpen = false;

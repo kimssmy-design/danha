@@ -1224,3 +1224,15 @@ html, body { overscroll-behavior-y: none; }
 .rmTabs button.shut::after { content: "🔒"; position: absolute; top: -6px; right: -3px; font-size: 11px; line-height: 1; }
 /* 폴드를 펼치면 주방(13칸)은 한 줄에 7칸 */
 @media (min-width: 600px) { .rmGrid:has(.rmTile:nth-child(13)) { grid-template-columns: repeat(7, minmax(0, 1fr)); } }
+/* 당겨서 새로고침 동그라미 */
+.pullDot {
+  position: fixed; left: 50%; top: 0; z-index: 20; width: 38px; height: 38px;
+  display: grid; place-items: center; opacity: 0; pointer-events: none;
+  font: bold 22px/1 sans-serif; color: #61361f;
+  background: #fff1b8; border: 3px solid #61361f; border-radius: 50%; box-shadow: 0 3px 0 #3b241866;
+}
+.pullDot.go { background: #ffc46e; }
+@media (prefers-reduced-motion: no-preference) {
+  .pullDot.spin { animation: pullSpin 0.6s steps(8) infinite; }
+  @keyframes pullSpin { to { rotate: 360deg; } }
+}

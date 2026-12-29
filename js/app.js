@@ -10,6 +10,7 @@ import { soundMenu } from "./audio.js";
 import { scene, mount, portrait } from "./village.js";
 import { afterDraw } from "./mood.js";
 import { watchLevel } from "./levelup.js";
+import "./pull.js";
 import { demo, connect, local, me, join } from "./store.js";
 import { today, settle, names, shift } from "./game.js";
 import { $, btn, modal, esc } from "./ui.js";
@@ -21,9 +22,11 @@ import { fridge, food, notes, diary } from "./life.js";
 const main = $("main"),
   foot = $("footer"),
   tabs = ["홈", "달력", "가계부", "냉장고", "단하"];
-let tab = 0,
+// 당겨서 새로고침했을 때는 보던 탭으로
+let tab = Math.min(4, +sessionStorage.backTab || 0),
   date = today(),
   ready = false;
+sessionStorage.removeItem("backTab");
 const offline = document.querySelector("meta[name=offline]");
 function testMenu() {
   const change = (d) => {
@@ -117,6 +120,7 @@ function help() {
 }
 function draw() {
   prepare(draw);
+  const first = !ready;
   if (!testing && !ready) localStorage.danhaStart = shared ? "shared" : "local";
   ready = true;
   main.innerHTML =
@@ -197,6 +201,7 @@ function draw() {
       )
       .join("") +
     "</nav>";
+  if (first && tab === 1) sync();
   settle().catch((e) => {
     if (!e.message.includes("이미")) console.warn(e);
   });
