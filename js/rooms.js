@@ -227,8 +227,16 @@ function thumb(room, it) {
   return '<img alt="" loading="lazy" src="art/' + ROOMS[room].dir + "/" + f + '.webp">';
 }
 
+// 미리보기 스위치: 켜 두면 가구·벽지를 누를 때마다 방에 바로 보여요 (탭이나 방을 옮겨도 그대로)
+let peek = false;
+const actRow = (again, right) =>
+  '<div class="rmAct">' +
+  btn((peek ? "●" : "○") + " 미리보기", () => ((peek = !peek), again()), "rmPeek" + (peek ? " on" : "")) +
+  right + "</div>";
+const note = (t) => '<p class="rmNote rmBuy">' + t + "</p>";
+
 // 벽지·바닥 창: 가진 것은 누르면 바로 바뀌고, 없는 것은 고른 뒤 미리보기·사기. sel = ["wall", 2]
-function finishes(room, sel = null, pv = false) {
+function finishes(room, sel = null, pv = peek) {
   const R = ROOMS[room],
     F = FINISH[room],
     fin = finOf(room),
@@ -248,11 +256,11 @@ function finishes(room, sel = null, pv = false) {
   };
   let action;
   if (!open) action = '<p class="rmNote">🔒 ' + R.lock + "</p>";
-  else if (!sel) action = '<p class="rmNote">가진 것은 누르면 바로 바뀌어요</p>';
-  else if (level() < FIN_LEVEL[sn - 1]) action = '<div class="rmAct">' + btn(pv ? "그만" : "미리보기", () => finishes(room, sel, !pv), pv ? "on" : "") + '<p class="rmNote rmBuy">🔒 마을 Lv.' + FIN_LEVEL[sn - 1] + "에 열려요</p></div>";
+  else if (!sel) action = actRow(() => finishes(room), note("가진 것은 바로 바뀌어요"));
+  else if (level() < FIN_LEVEL[sn - 1]) action = actRow(() => finishes(room, sel), note("🔒 마을 Lv." + FIN_LEVEL[sn - 1] + "에 열려요"));
   else
-    action = '<div class="rmAct">' + btn(pv ? "그만" : "미리보기", () => finishes(room, sel, !pv), pv ? "on" : "") + btn(
-      (gift ? "🎁 선물" : "사기") + " · " + gem + " " + price,
+    action = actRow(() => finishes(room, sel), btn(
+      (gift ? "🎁 선물 " : "사기 · ") + gem + " " + price,
       async () => {
         if (balance() < price) throw Error("보석이 " + (price - balance()) + "개 부족해요");
         await mutate((v) => {
@@ -265,7 +273,7 @@ function finishes(room, sel = null, pv = false) {
         finishes(room);
       },
       "primary rmBuy",
-    ) + "</div>";
+    ));
   const row = (k, name) =>
     '<b class="finName">' + name + '</b><div class="rmGrid finGrid">' +
     ["기본", ...F[k]]
@@ -275,7 +283,7 @@ function finishes(room, sel = null, pv = false) {
         return btn(
           '<img alt="" src="art/finishes/' + room + "/" + k + "_" + n + '_s.webp"><b>' + label + "</b>" +
             (fin[k] === n ? '<em class="rmPrice now">★</em>' : own ? "" : '<em class="rmPrice">' + (shut && open ? "Lv." + FIN_LEVEL[n - 1] : gem + cost(n)) + "</em>"),
-          () => (!open ? 0 : own ? put(k, n) : finishes(room, [k, n], false)),
+          () => (!open ? 0 : own ? put(k, n) : finishes(room, [k, n])),
           "rmTile" + (sk === k && sn === n ? " sel" : "") + (fin[k] === n ? " full" : "") + (shut ? " lock" : ""),
         );
       })
@@ -295,8 +303,8 @@ const tabs = (room, go) =>
   "</div>";
 
 // 방 꾸미기 창: 위 = 방 그림, 가운데 = 가구 칸, 아래 = 버튼 하나
-// pv: 고른 가구의 다음 단계를 방 안에 미리 보여주기 (👀 미리보기를 눌렀을 때만)
-export function rooms(room = "living", sel = null, pv = false) {
+// pv: 고른 가구의 다음 단계를 방 안에 미리 보여주기 (미리보기를 켜 뒀을 때. 사거나 옮긴 직후에는 지금 모습)
+export function rooms(room = "living", sel = null, pv = peek) {
   const R = ROOMS[room],
     t = tiersOf(room),
     list = items(room),
@@ -312,12 +320,12 @@ export function rooms(room = "living", sel = null, pv = false) {
     needOK = !it?.need || (t[it.need] || 0) > 0;
   let action;
   if (!open) action = '<p class="rmNote">🔒 ' + R.lock + "</p>";
-  else if (!it) action = '<p class="rmNote">' + (done === list.length ? "✨ 방 완성!" : "가구를 골라 보세요") + (mine ? " · 길게 누르면 옮겨요" : "") + "</p>";
-  else if (n >= max(it)) action = '<p class="rmNote">' + it.name + " 최고 단계 ✓" + (mine ? " · 길게 누르면 옮겨요" : "") + "</p>";
-  else if (!needOK) action = '<p class="rmNote">🔒 ' + list.find((x) => x.key === it.need).name + "부터 놓아 주세요</p>";
+  else if (!it) action = actRow(() => rooms(room), note(done === list.length ? "✨ 방 완성!" : "길게 누르면 옮겨요"));
+  else if (n >= max(it)) action = actRow(() => rooms(room, it.key), note(it.name + " 최고 단계 ✓"));
+  else if (!needOK) action = actRow(() => rooms(room, it.key), note("🔒 " + list.find((x) => x.key === it.need).name + "부터 놓아 주세요"));
   else
-    action = '<div class="rmAct">' + btn(pv ? "그만" : "미리보기", () => rooms(room, it.key, !pv), pv ? "on" : "") + btn(
-      (gift ? "🎁 선물" : n ? "강화" : "놓기") + " · " + gem + " " + price,
+    action = actRow(() => rooms(room, it.key), btn(
+      (gift ? "🎁 선물 " : n ? "강화 · " : "놓기 · ") + gem + " " + price,
       async () => {
         if (balance() < price) throw Error("보석이 " + (price - balance()) + "개 부족해요");
         await mutate((v) => {
@@ -327,10 +335,10 @@ export function rooms(room = "living", sel = null, pv = false) {
           s[it.key] = n + 1;
           v.spent = (v.spent || 0) + price;
         });
-        rooms(room, it.key);
+        rooms(room, it.key, false);
       },
       "primary rmBuy",
-    ) + "</div>";
+    ));
   modal(
     "🏠 방 꾸미기",
     tabs(room, rooms) +
@@ -366,7 +374,7 @@ export function rooms(room = "living", sel = null, pv = false) {
       if (d) v.roomPos[posKey(room, key)] = d;
       else delete v.roomPos[posKey(room, key)];
     });
-    rooms(room, key);
+    rooms(room, key, false);
   }
   // 길게 누르기(0.4초) → 끌어서 옮기기. 짧게 누르면 그 가구를 골라요
   const el = dialog.querySelector(".roomScene");

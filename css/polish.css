@@ -1256,3 +1256,7 @@ html, body { overscroll-behavior-y: none; }
 .rmBar .rmOld { padding-inline: 6px; line-height: 1.1; }
 @media (max-height: 800px) { .finGrid .rmTile img { height: 26px; } .finName { margin-top: 2px; } }
 @media (max-height: 745px) { .rmBar { margin: 4px 2px 2px; } .finGrid .rmTile img { height: 23px; } .rmNote { margin-top: 3px; } .rmAct { margin-top: 4px; } }
+.modalBody .rmAct .rmPeek { min-height: 40px; }
+.modalBody .rmAct .rmPeek.on { background: #ffc46e; color: #361c22; border-color: #8a5a2b; }
+.rmAct p.rmBuy { min-width: 0; word-break: keep-all; line-height: 1.2; }
+@media (max-width: 350px) { .modalBody .rmAct { gap: 4px; } .modalBody .rmAct button { padding-inline: 3px; letter-spacing: -0.5px; } }
