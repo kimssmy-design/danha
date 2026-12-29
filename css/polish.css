@@ -1239,3 +1239,20 @@ html, body { overscroll-behavior-y: none; }
 /* 용돈을 받은 날: 되돌리기 */
 .modalBody .rwPaid { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
 .modalBody .rwPaid button { flex: none; min-height: 30px; margin: 0; padding: 0 6px; font-size: 13px; }
+
+/* 방 꾸미기: 벽지 · 바닥 */
+.roomScene img.fin { inset: 0; width: 100%; height: 100%; transform: none; }
+.finName { display: block; margin: 4px 2px 2px; font-size: 13px; line-height: 1.2; }
+.rmGrid.finGrid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.rmGrid.finGrid .rmTile { height: 62px; padding: 4px 4px 0; }
+.finGrid .rmTile img { height: 32px; object-fit: cover; border: 1px solid #8a5a2b; border-radius: 3px; }
+.finGrid .rmTile b { margin-top: 3px; }
+.finGrid .rmTile.lock img { filter: opacity(.55); }
+.finGrid .rmPrice.now { background: #4d8a3c; color: #fff; }
+.rmAct p.rmBuy { flex: 1; margin: 0; align-self: center; }
+.rmGrid.finGrid .rmTile { height: auto; min-height: 58px; padding: 4px 2px 3px; }
+.finGrid .rmTile b { white-space: normal; word-break: keep-all; line-height: 1.15; }
+.rmBar small { min-width: 0; overflow: hidden; }
+.rmBar .rmOld { padding-inline: 6px; line-height: 1.1; }
+@media (max-height: 800px) { .finGrid .rmTile img { height: 26px; } .finName { margin-top: 2px; } }
+@media (max-height: 745px) { .rmBar { margin: 4px 2px 2px; } .finGrid .rmTile img { height: 23px; } .rmNote { margin-top: 3px; } .rmAct { margin-top: 4px; } }

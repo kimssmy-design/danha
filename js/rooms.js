@@ -143,6 +143,20 @@ const ROOMS = {
     ],
   },
 };
+// ── 벽지 · 바닥 ── 그림은 art/finishes/방/ (wall_1~3, floor_1~3, _s = 작은 견본). 0번은 원래 모습이라 무료예요.
+// 기록: items/family-rpg 의 finishes = { 방: { wall: 0~3, floor: 0~3, own: ["wall1", …] } }
+const FINISH = {
+  living: { wall: ["살구꽃 리넨", "벽돌빛 체크", "세이지 장미"], floor: ["허니 오크", "밤색 헤링본", "다이아 쪽매"] },
+  kitchen: { wall: ["밀크 화이트", "민트 타일", "하늘 체크"], floor: ["화이트 애시", "테라조", "네이비 포인트"] },
+  danha: { wall: ["딸기 리본", "무지개 구름", "달빛 왕관"], floor: ["복숭아 마루", "딸기 우유", "인어 진주"], price: [5, 10, 15] },
+  seonyeong: { wall: ["빈티지 잔꽃", "비밀의 정원", "로열 골드"], floor: ["헤링본 원목", "화이트 대리석", "세이지 체크"] },
+  hyunwoo: { wall: ["스틸 블루", "차콜 루버", "포레스트"], floor: ["내추럴 오크", "그레이 스톤", "다크 월넛"], price: [5, 10, 15] },
+};
+const FIN_PRICE = [8, 15, 25];
+// 1탄은 방이 열리면 바로, 2탄은 마을 Lv.20, 3탄은 Lv.30부터 살 수 있어요
+const FIN_LEVEL = [1, 20, 30];
+const finOf = (room) => ({ wall: 0, floor: 0, own: [], ...state().finishes?.[room] });
+
 const ORDER = ["living", "kitchen", "danha", "seonyeong", "hyunwoo"];
 
 // 한 가구 정보 (현우방과 거실·주방의 모양을 하나로 맞춰요)
@@ -177,12 +191,13 @@ const shiftOf = (room, it, list = items(room)) => {
   return [own[0] + b[0], own[1] + b[1]];
 };
 // 방 그림: 빈 방 + 산 가구 (preview: 고른 가구를 다음 단계로 미리 보기)
-function scene(room, preview) {
+function scene(room, preview, fin = finOf(room)) {
   const R = ROOMS[room],
     t = tiersOf(room),
     [W, H] = R.size;
   return (
     '<div class="roomScene" style="aspect-ratio:' + W + "/" + H + ";background-image:url(art/" + R.dir + '/room.webp)">' +
+    ["wall", "floor"].map((k) => (fin[k] ? '<img alt="" class="fin" src="art/finishes/' + room + "/" + k + "_" + fin[k] + '.webp">' : "")).join("") +
     items(room)
       .map((it, _, list) => {
         const now = preview === it.key ? Math.min(max(it), (t[it.key] || 0) + 1) : t[it.key] || 0;
@@ -211,6 +226,73 @@ function thumb(room, it) {
     f = it.parts(n, n)[0][0];
   return '<img alt="" loading="lazy" src="art/' + ROOMS[room].dir + "/" + f + '.webp">';
 }
+
+// 벽지·바닥 창: 가진 것은 누르면 바로 바뀌고, 없는 것은 고른 뒤 미리보기·사기. sel = ["wall", 2]
+function finishes(room, sel = null, pv = false) {
+  const R = ROOMS[room],
+    F = FINISH[room],
+    fin = finOf(room),
+    open = R.open(),
+    gift = R.owner != null && actor !== R.owner,
+    has = (k, n) => !n || fin.own.includes(k + n),
+    cost = (n) => (F.price || FIN_PRICE)[n - 1];
+  const [sk, sn] = sel || [],
+    price = sel ? cost(sn) : 0;
+  const put = async (k, n) => {
+    await mutate((v) => {
+      const f = ((v.finishes ??= {})[room] ??= { wall: 0, floor: 0, own: [] });
+      if (n && !f.own.includes(k + n)) throw Error("방을 다시 열어 주세요");
+      f[k] = n;
+    });
+    finishes(room);
+  };
+  let action;
+  if (!open) action = '<p class="rmNote">🔒 ' + R.lock + "</p>";
+  else if (!sel) action = '<p class="rmNote">가진 것은 누르면 바로 바뀌어요</p>';
+  else if (level() < FIN_LEVEL[sn - 1]) action = '<div class="rmAct">' + btn(pv ? "그만" : "미리보기", () => finishes(room, sel, !pv), pv ? "on" : "") + '<p class="rmNote rmBuy">🔒 마을 Lv.' + FIN_LEVEL[sn - 1] + "에 열려요</p></div>";
+  else
+    action = '<div class="rmAct">' + btn(pv ? "그만" : "미리보기", () => finishes(room, sel, !pv), pv ? "on" : "") + btn(
+      (gift ? "🎁 선물" : "사기") + " · " + gem + " " + price,
+      async () => {
+        if (balance() < price) throw Error("보석이 " + (price - balance()) + "개 부족해요");
+        await mutate((v) => {
+          const f = ((v.finishes ??= {})[room] ??= { wall: 0, floor: 0, own: [] });
+          if (f.own.includes(sk + sn)) throw Error("이미 가지고 있어요. 방을 다시 열어 주세요");
+          f.own.push(sk + sn);
+          f[sk] = sn;
+          v.spent = (v.spent || 0) + price;
+        });
+        finishes(room);
+      },
+      "primary rmBuy",
+    ) + "</div>";
+  const row = (k, name) =>
+    '<b class="finName">' + name + '</b><div class="rmGrid finGrid">' +
+    ["기본", ...F[k]]
+      .map((label, n) => {
+        const own = has(k, n),
+          shut = !open || (!own && level() < FIN_LEVEL[n - 1]);
+        return btn(
+          '<img alt="" src="art/finishes/' + room + "/" + k + "_" + n + '_s.webp"><b>' + label + "</b>" +
+            (fin[k] === n ? '<em class="rmPrice now">★</em>' : own ? "" : '<em class="rmPrice">' + (shut && open ? "Lv." + FIN_LEVEL[n - 1] : gem + cost(n)) + "</em>"),
+          () => (!open ? 0 : own ? put(k, n) : finishes(room, [k, n], false)),
+          "rmTile" + (sk === k && sn === n ? " sel" : "") + (fin[k] === n ? " full" : "") + (shut ? " lock" : ""),
+        );
+      })
+      .join("") +
+    "</div>";
+  modal(
+    "🏠 방 꾸미기",
+    tabs(room, finishes) +
+      scene(room, null, pv && sel ? { ...fin, [sk]: sn } : fin) +
+      '<div class="rmBar"><span class="rmGem">' + gem + " " + balance() + "</span><small></small>" + btn("🪑 가구", () => rooms(room), "rmOld") + "</div>" +
+      row("wall", "벽지") + row("floor", "바닥") + action,
+  );
+}
+const tabs = (room, go) =>
+  '<div class="rmTabs">' +
+  ORDER.map((k) => btn(ROOMS[k].name.replace(/(?<=..)방$/, ""), () => go(k), (k === room ? "on" : "") + (ROOMS[k].open() ? "" : " shut"))).join("") +
+  "</div>";
 
 // 방 꾸미기 창: 위 = 방 그림, 가운데 = 가구 칸, 아래 = 버튼 하나
 // pv: 고른 가구의 다음 단계를 방 안에 미리 보여주기 (👀 미리보기를 눌렀을 때만)
@@ -251,14 +333,13 @@ export function rooms(room = "living", sel = null, pv = false) {
     ) + "</div>";
   modal(
     "🏠 방 꾸미기",
-    '<div class="rmTabs">' +
-      ORDER.map((k) => btn(ROOMS[k].name.replace(/(?<=..)방$/, ""), () => rooms(k), (k === room ? "on" : "") + (ROOMS[k].open() ? "" : " shut"))).join("") +
-      "</div>" +
+    tabs(room, rooms) +
       scene(room, pv && open && it && n < max(it) && needOK ? it.key : null) +
-      '<div class="rmBar"><span class="rmGem">' + gem + " " + balance() + "</span><small>" + done + "/" + list.length + " 완성</small>" +
+      '<div class="rmBar"><span class="rmGem">' + gem + " " + balance() + "</span><small>" + done + "/" + list.length + "</small>" +
       (it && state().roomPos?.[posKey(room, it.key)] && mine
         ? btn("↺ 제자리", () => place(it.key, null), "rmOld")
         : "") +
+      btn("🎨 벽지·바닥", () => finishes(room), "rmOld") +
       "</div>" +
       '<div class="rmGrid">' +
       list
