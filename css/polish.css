@@ -1214,7 +1214,6 @@ html, body { overscroll-behavior-y: none; }
 .pxHair { background-size: 267.6% auto; background-position: 45.4% 84%; }
 .pxHair.head { background-size: 395.8% auto; background-position: 46.8% 41.7%; }
 .gStage .pxHair { margin: 0 0 -4px; }
-.gSlots.gHairs { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 .gSlots.gHairs .gThumb { align-items: flex-start; }
 .gSlots.gHairs .pxFig { margin: 0; }
 /* 짧은 화면(S24)에서 커플 옷 탭도 스크롤 없이 */

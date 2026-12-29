@@ -141,6 +141,8 @@ export const HAIRS = [
   { name: "웨이브", price: 10 },
   { name: "쁠리에", price: 20 },
   { name: "오로라핑", price: 20 },
+  { name: "브라잇하트", price: 20 },
+  { name: "라푼젤", price: 20 },
 ];
 const hairNow = () => (HAIRS[state().hair] ? state().hair : 0);
 const hairOwned = (h) => !h || (state().hairs || []).includes(h);

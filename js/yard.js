@@ -18,7 +18,7 @@ function img(file, x, h, bottom, cls = "", maxW = 45) {
 }
 // 가족 그림은 같은 크기(1900×900)의 투명 레이어를 사람별로 겹쳐요 (art/holding)
 //  cats = 고양이 둘 · mom_* / dad_* / kid_* = 사람별 옷 · danha_0~7 = 단하 기본·드레스
-//  h1~4_0~7 = 단하 헤어 4종 × 기본·드레스
+//  h1~6_0~7 = 단하 헤어 6종 × 기본·드레스
 //  옷장에서 입힌 옷이 사람마다 따로 반영돼요 (섞어 입어도 손 위치가 맞아요)
 const wear = () => villageData().wear || {};
 const MOM = { spring: "mom_spring", autumn: "mom_autumn", family: "mom_family" },
