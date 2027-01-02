@@ -97,23 +97,67 @@ function safeDraw() {
 }
 // ── 아직 서버 목록에 안 나타난 내 저장 ──
 // 다른 기록의 소식이 먼저 오면 방금 한 체크가 화면에서 풀려 보이던 문제를 막아요.
-// 서버 목록에 내 기록이 보이거나, 저장이 끝나고 10초가 지나면 지워요.
-const pending = new Map(), // "c/id" → { v: 기록 또는 null(삭제), until }
+// 서버 목록에 내 기록이 보이면 지워요. 저장하고 10초가 지나도 안 보이면 (폰의 연결이 조용히 멈춘 것)
+// 기록을 잊지 않고, 연결을 새로 한 뒤 서버에 직접 물어봐서 정해요.
+const pending = new Map(), // "c/id" → { v: 기록 또는 null(삭제) }
   sending = new Map(); // "c/id" → 저장 중인 약속
 function hold(c, id, v) {
-  const p = { v, until: Infinity };
+  const p = { v };
   pending.set(c + "/" + id, p);
   return {
-    ok: () => (p.until = Date.now() + 10000),
+    ok: () => void setTimeout(() => verify(c, id, p), 10000),
     drop: () => pending.get(c + "/" + id) === p && pending.delete(c + "/" + id),
   };
 }
+async function verify(c, id, p) {
+  const key = c + "/" + id,
+    held = () => pending.get(key) === p;
+  if (!held()) return; // 서버 목록에 이미 보여요
+  // 연결이 계속 안 되면 답이 영영 안 올 수도 있어서, 20초마다 다시 확인해요
+  setTimeout(() => verify(c, id, p), 20000);
+  await reconnect();
+  try {
+    const s = await F.getDocFromServer(F.doc(db, c, id));
+    if (!held()) return;
+    if (!s.exists()) {
+      pending.delete(key); // 그 사이 다른 기기에서 취소했어요
+      return patch(c, id, null);
+    }
+    const old = p.v?.revision || 0;
+    p.v = s.data();
+    if ((p.v.revision || 0) > old) patch(c, id, p.v);
+  } catch {
+    // 인터넷이 끊긴 동안에는 내 기록을 그대로 보여줘요
+  }
+}
+// 멈춘 연결 새로 하기 (15초에 한 번까지만)
+let linkedAt = 0,
+  link = Promise.resolve();
+function reconnect() {
+  if (!db || Date.now() - linkedAt < 15000) return link;
+  linkedAt = Date.now();
+  const job = (async () => {
+    try {
+      await F.disableNetwork(db);
+    } finally {
+      await F.enableNetwork(db);
+    }
+  })().catch((e) => console.warn(e));
+  return (link = Promise.race([job, new Promise((r) => setTimeout(r, 3000))]));
+}
+// 앱을 30초 넘게 내려 뒀다가 다시 열면 연결을 새로 해서 최신 기록을 받아요
+let hiddenAt = 0;
+if (shared)
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) hiddenAt = Date.now();
+    else if (hiddenAt && Date.now() - hiddenAt > 30000) reconnect();
+  });
 function keepPending(c, list) {
   for (const [key, p] of pending) {
     if (!key.startsWith(c + "/")) continue;
     const id = key.slice(c.length + 1),
       seen = list.find((x) => x.id === id);
-    if (Date.now() > p.until || (p.v && seen && (seen.revision || 0) >= (p.v.revision || 0)))
+    if (p.v && seen && (seen.revision || 0) >= (p.v.revision || 0))
       pending.delete(key);
     else {
       list = list.filter((x) => x !== seen);
@@ -173,10 +217,10 @@ export async function save(row, remove = false, create = false) {
     const p = hold(c, id, v),
       key = c + "/" + id;
     patch(c, id, v);
-    const job = F.runTransaction(db, async (t) => {
+    const job = link.then(() => F.runTransaction(db, async (t) => {
       if ((await t.get(ref)).exists()) throw Error("이미 처리됐어요");
       t.set(ref, v);
-    });
+    }));
     sending.set(key, job);
     try {
       await job;
