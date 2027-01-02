@@ -3,11 +3,11 @@
 // 단하 생일은 가족 기록(family-rpg 의 birth)에만 저장해요. 공개된 코드에는 적지 않아요.
 import { now } from "./mode.js";
 import { today, rows } from "./game.js";
-import { save, me, villageData, mutate } from "./store.js";
+import { save, saveNote, me, villageData, mutate } from "./store.js";
 import { btn, form, esc, modal, dialog } from "./ui.js";
 import { sprite, harvest, gain } from "./juice.js";
 import { toast } from "./start.js";
-import { photo } from "./photo.js";
+import { pair } from "./photo.js";
 
 export const TAGS = [["first", "🌟 처음"], ["art", "🎨 작품"], ["trip", "🚗 나들이"], ["family", "👪 가족"]];
 export const tagField = (x) => ["tag", "태그 (안 골라도 돼요)", { chips: [["", "없음"], ...TAGS], cols: 3 }, x.tag || "", "advanced"];
@@ -63,8 +63,7 @@ export function say(x = { type: "note", quote: true, date: today(), owner: me })
     ],
     async ({ file, birth: b, ...v }) => {
       if (b) await mutate((g) => (g.birth = b));
-      const image = file?.size ? await photo(file) : v.image || "";
-      await save({ ...v, image, ...(fresh ? { time: now(), xp: left ? XP : 0, coins: left ? COINS : 0 } : {}) });
+      await saveNote({ ...v, ...(fresh ? { time: now(), xp: left ? XP : 0, coins: left ? COINS : 0 } : {}) }, file?.size ? await pair(file) : undefined);
       if (!fresh) return;
       harvest(sprite("danha"));
       if (left) gain(sprite("danha"), "단하 어록", "+" + XP + " XP · " + COINS + "P");

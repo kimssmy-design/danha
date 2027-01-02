@@ -11,6 +11,7 @@ let db,
   uid,
   cache = {};
 const collections = ["entries", "items", "claims", "weeks", "targets"];
+const PHOTO = "photo_";
 const channel =
   demo && typeof BroadcastChannel !== "undefined"
     ? new BroadcastChannel(key)
@@ -53,7 +54,10 @@ export async function connect(register, draw, error) {
   const loaded = new Set();
   for (const c of collections)
     F.onSnapshot(
-      F.collection(db, c === "entries" ? ENTRIES_COLLECTION : c),
+      // 큰 사진(targets/photo_…)은 빼고 불러와요. 사진을 눌렀을 때 photoOf 가 한 장씩 받아요.
+      c === "targets"
+        ? F.query(F.collection(db, c), F.where(F.documentId(), "<", PHOTO))
+        : F.collection(db, c === "entries" ? ENTRIES_COLLECTION : c),
       { includeMetadataChanges: true },
       (s) => {
         // 처음 한 번은 서버에서 받은 데이터로 시작해요 (빈 캐시로 그리지 않게).
@@ -176,6 +180,12 @@ function patch(c, id, v) {
 }
 export async function save(row, remove = false, create = false) {
   const { id = crypto.randomUUID(), c = "items", ...v } = row;
+  // 일기를 지우면 따로 둔 큰 사진도 함께 지워요
+  if (remove && c === "items" && v.big) {
+    await save({ ...row, big: false }, true);
+    bigs.delete(id);
+    return save({ c: "targets", id: PHOTO + id }, true);
+  }
   if (demo) {
     data = await edit((data) => {
       const old = data.find((x) => x.id === id && x.c === c);
@@ -243,6 +253,95 @@ export async function save(row, remove = false, create = false) {
   return row.id && !["weeks", "claims"].includes(c)
     ? F.setDoc(ref, v, { merge: true })
     : F.setDoc(ref, v);
+}
+
+// ── 일기 사진: 작은 사진은 일기에, 큰 사진은 따로 ──
+// 일기(items)의 image 에는 목록용 작은 사진만 두고 big: true 로 표시해요.
+// 큰 사진은 targets/photo_{일기 id} 에 있어요. (이미 가족만 읽고 쓸 수 있는 자리라 보안 규칙을 바꾸지 않아도 돼요)
+const SMALL = 80000, // 이보다 길면 아직 큰 사진이 그대로 들어 있는 일기
+  bigs = new Map();
+const photoId = (x) => PHOTO + x.id,
+  photoRow = (image) => ({ type: "photo", image });
+export const hasBig = (x) => !!x.big && (x.image || "").length < SMALL;
+export async function photoOf(x) {
+  if (!hasBig(x)) return x.image;
+  if (demo) return data.find((d) => d.c === "targets" && d.id === photoId(x))?.image || x.image;
+  // 상대가 사진을 바꾸면 작은 사진도 달라지니, 그때는 새로 받아요
+  if (bigs.get(x.id)?.[0] !== x.image) {
+    const s = await F.getDoc(F.doc(db, "targets", photoId(x)));
+    if (!s.exists()) return x.image;
+    bigs.set(x.id, [x.image, s.data().image]);
+  }
+  return bigs.get(x.id)[1];
+}
+// pic: { small, big } 새 사진 · null 사진 지움 · undefined 그대로
+export async function saveNote(row, pic) {
+  const id = row.id || crypto.randomUUID(),
+    v = pic === undefined ? { ...row, id } : { ...row, id, image: pic?.small || "", big: !!pic?.big };
+  if (!pic?.big) {
+    await save(v);
+    if (pic === undefined || !row.big) return;
+    bigs.delete(id);
+    return save({ c: "targets", id: PHOTO + id }, true);
+  }
+  if (demo) {
+    await save({ c: "targets", id: PHOTO + id, ...photoRow(pic.big) });
+    return save(v);
+  }
+  // 둘 다 저장되거나 둘 다 안 되게 한 번에
+  const { id: _, c: __, ...note } = v,
+    b = F.writeBatch(db);
+  b.set(F.doc(db, "targets", PHOTO + id), photoRow(pic.big));
+  b.set(F.doc(db, "items", id), note, { merge: true });
+  bigs.set(id, [pic.small, pic.big]);
+  try {
+    await b.commit();
+  } catch (e) {
+    bigs.delete(id);
+    throw e;
+  }
+}
+// 예전 일기의 큰 사진을 한 장씩 옮겨요. 큰 사진은 글자 하나 바꾸지 않고 그대로 옮기고,
+// 옮기기와 작은 사진으로 바꾸기가 한 번에 되어서, 중간에 꺼져도 사진이 없어지지 않아요.
+let moving = false;
+export async function movePhotos(makeSmall) {
+  if (moving) return;
+  moving = true;
+  try {
+    for (const { id, image } of data.filter((x) => x.c === "items" && x.type === "note" && (x.image || "").length >= SMALL)) {
+      const small = await makeSmall(image);
+      if (small.length >= SMALL) continue;
+      if (demo) {
+        data = await edit((list) => {
+          const old = list.find((x) => x.c === "items" && x.id === id);
+          if (old?.image !== image) return list;
+          return [
+            ...list.filter((x) => x !== old && !(x.c === "targets" && x.id === PHOTO + id)),
+            { ...old, image: small, big: true },
+            { c: "targets", id: PHOTO + id, ...photoRow(image) },
+          ];
+        });
+        continue;
+      }
+      const ref = F.doc(db, "items", id);
+      await F.runTransaction(db, async (t) => {
+        const now = (await t.get(ref)).data();
+        if (now?.image !== image) return; // 그 사이 고쳤거나 다른 폰이 먼저 옮겼어요
+        t.set(F.doc(db, "targets", PHOTO + id), photoRow(image));
+        t.update(ref, { image: small, big: true });
+      });
+    }
+  } catch (e) {
+    console.warn(e); // 다음에 앱을 열 때 이어서 해요
+  } finally {
+    moving = false;
+  }
+}
+// 백업용: 지금 기록 + 따로 둔 큰 사진
+export async function everything() {
+  if (demo) return data;
+  const s = await F.getDocs(F.query(F.collection(db, "targets"), F.where(F.documentId(), ">=", PHOTO)));
+  return [...data, ...s.docs.map((d) => ({ ...d.data(), id: d.id, c: "targets" }))];
 }
 
 export let actor;

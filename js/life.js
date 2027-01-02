@@ -1,8 +1,8 @@
 import { now } from "./mode.js";
 import { today, rows, names } from "./game.js";
-import { save, me } from "./store.js";
+import { save, me, saveNote, photoOf, hasBig } from "./store.js";
 import { btn, line, form, emptyAction, esc, modal } from "./ui.js";
-import { photo } from "./photo.js";
+import { pair } from "./photo.js";
 import { say, paste, bubble, tagField, TAGS, ageAt, nextMile, shortDate } from "./quotes.js";
 let shopping = 0;
 export function food(x = { type: shopping ? "shop" : "food", checked: false }) {
@@ -86,14 +86,7 @@ export function diary(
       ...(x.image ? [["clear", "기존 사진", ["유지", "제거"]]] : []),
     ],
     async ({ file, clear, ...v }) =>
-      save({
-        ...v,
-        image: file.size
-          ? await photo(file)
-          : clear === "1"
-            ? ""
-            : v.image || "",
-      }),
+      saveNote(v, file.size ? await pair(file) : clear === "1" ? null : undefined),
   );
 }
 const hasPhoto = (x) => x.image?.startsWith("data:image/jpeg;base64,");
@@ -117,6 +110,15 @@ function viewNote(ids, i) {
       btn("다음 ▶", () => viewNote(ids, i - 1), i > 0 ? "" : "off") +
       "</div></div>",
   );
+  // 작은 사진을 먼저 보여주고, 큰 사진이 오면 바꿔요 (인터넷이 끊기면 작은 사진 그대로)
+  const img = document.querySelector(".nView img");
+  if (img && hasBig(x)) {
+    img.classList.add("wait");
+    photoOf(x)
+      .then((src) => (img.src = src))
+      .catch(() => {})
+      .finally(() => img.classList.remove("wait"));
+  }
 }
 // 성장 일기: 사진 카드와 말풍선 카드가 섞인 격자 (최근 12장 = 3칸 × 4줄, 더 보기로 늘려요)
 // 위의 버튼 네 개로 골라 봐요: 전체 · 어록 · 태그 · 달

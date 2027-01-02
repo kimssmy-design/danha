@@ -4,7 +4,8 @@ import { panel, budget } from "./rpg.js";
 import { testing, shared, mode, kst, now } from "./mode.js";
 import { backup, restore, edit } from "./offline.js";
 import { catalog } from "./catalog.js";
-import { data, save } from "./store.js";
+import { data, save, everything, movePhotos } from "./store.js";
+import { small } from "./photo.js";
 import { form } from "./ui.js";
 import { soundMenu } from "./audio.js";
 import { scene, mount, portrait } from "./village.js";
@@ -109,7 +110,7 @@ function help() {
             $("dialog").close();
             return local(1 - me, draw);
           }) +
-          btn("백업 저장", () => backup(data)) +
+          btn("백업 저장", async () => backup(await everything())) +
           btn("백업 복원", () =>
             form(
               "이 기기의 기록 복원",
@@ -119,7 +120,7 @@ function help() {
             ),
           )
         : // 가족 공유: 지금 불러온 모든 기록을 파일 하나로 내려받아요 (한 달에 한 번 추천)
-          btn("가족 기록 백업 받기", () => backup(data), "wide")) +
+          btn("가족 기록 백업 받기", async () => backup(await everything()), "wide")) +
       (!shared && !testing ? '<p><a href="?shared">가족 공유로 이동</a></p>' : "") +
       (testing ? btn("테스트 도구", testMenu) : "") +
       '<p><a href="' +
@@ -213,6 +214,8 @@ function draw() {
       .join("") +
     "</nav>";
   if (first && tab === 1) sync();
+  // 예전 일기의 큰 사진을 뒤에서 조용히 옮겨요 (한 번 옮기면 끝)
+  if (first) setTimeout(() => movePhotos(small), 4000);
   if (quick) {
     const open = quick;
     quick = null;
