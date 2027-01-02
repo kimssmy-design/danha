@@ -6,6 +6,7 @@ import { btn, modal } from "./ui.js";
 import { worklist, optional } from "./routines.js";
 import { folded } from "./mood.js";
 import { balance } from "./house.js";
+import { madeOn } from "./quotes.js";
 // ── 발자국 길: 초기화 없이 계속 이어지는 출석 ──
 // 작은 행동 하나(집안일·육아 체크, 5분 시작)를 한 날이나 "쉬는 날"을 고른 날마다 발자국 1개.
 // 빠진 날은 세지도 보여주지도 않아요. 깜빡하고 못 받은 발자국도 다음에 한꺼번에 받아요.
@@ -26,6 +27,9 @@ function trail(v = villageData()) {
     if (x.c !== "items") continue;
     if ((x.type === "done" && !x.skip) || x.type === "start") {
       if (x.owner === me) days.add(x.date);
+    } else if (x.type === "note") {
+      // 사진 일기·단하 어록도 작은 행동 하나예요 (적은 날 기준)
+      if (x.owner === me) days.add(madeOn(x));
     } else if (x.id.startsWith("mood_rest_") && x.id.endsWith("_" + me)) days.add(x.id.slice(10, 20));
   }
   const open = [...days].filter((d) => d > from && d <= day).sort();

@@ -46,7 +46,7 @@ export function modal(title, body) {
   if (!dialog.open) dialog.showModal();
   dialog.scrollTop = 0;
 }
-export function form(title, row, fields, submit, canDelete = true) {
+export function form(title, row, fields, submit, canDelete = true, saveLabel = "저장") {
   // opts에 "advanced"가 들어간 칸은 "더 보기" 안에 접어 둬요
   const more = [];
   const html = fields
@@ -98,6 +98,8 @@ export function form(title, row, fields, submit, canDelete = true) {
               })
               .join("") +
             "</select>"
+          : kind === "textarea"
+            ? "<textarea " + attrs + (opts.includes("optional") ? "" : " required") + ">" + esc(value) + "</textarea>"
           : "<input " +
             attrs +
             ' type="' +
@@ -120,7 +122,7 @@ export function form(title, row, fields, submit, canDelete = true) {
     title,
     "<form>" +
       html +
-      '<button class="primary">저장</button></form>' +
+      '<button class="primary">' + esc(saveLabel) + "</button></form>" +
       (row.id && canDelete
         ? btn(
             "삭제",

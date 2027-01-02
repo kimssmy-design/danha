@@ -1,5 +1,9 @@
 {
  "name":"단하네 퀘스트","short_name":"단하네","lang":"ko","id":"/danha/","start_url":"./?launch","scope":"./",
+ "shortcuts":[
+  {"name":"💬 단하가 한 말","short_name":"💬 한 말","url":"./?launch&say","icons":[{"src":"icons/cats-192.png","sizes":"192x192","type":"image/png"}]},
+  {"name":"📷 오늘 단하 사진","short_name":"📷 사진","url":"./?launch&pic","icons":[{"src":"icons/cats-192.png","sizes":"192x192","type":"image/png"}]}
+ ],
  "display":"standalone","background_color":"#ffedbd","theme_color":"#66341d",
  "icons":[
   {"src":"icons/cats-192.png","sizes":"192x192","type":"image/png"},

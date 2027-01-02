@@ -1260,3 +1260,34 @@ html, body { overscroll-behavior-y: none; }
 .modalBody .rmAct .rmPeek.on { background: #ffc46e; color: #361c22; border-color: #8a5a2b; }
 .rmAct p.rmBuy { min-width: 0; word-break: keep-all; line-height: 1.2; }
 @media (max-width: 350px) { .modalBody .rmAct { gap: 4px; } .modalBody .rmAct button { padding-inline: 3px; letter-spacing: -0.5px; } }
+
+/* 성장 일기: 고르는 버튼 · 단하 어록 말풍선 */
+.nTabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; margin-bottom: 6px; }
+.nTabs button { min-height: 38px; height: auto; padding: 2px 0; font-size: 14px; line-height: 1.2; white-space: normal; word-break: keep-all; }
+.nTabs.sub button { min-height: 34px; font-size: 13px; }
+.nTabs button.on { background: #ffc46e; color: #361c22; border-color: #8a5a2b; }
+.nMonth { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
+.nMonth button { min-width: 44px; min-height: 36px; padding: 0; }
+.nMonth button.off { visibility: hidden; }
+.nMonth small { font-weight: 400; font-size: 12px; opacity: .7; }
+button.nCard.quote.text { background: #ffe3ea; }
+button.nCard.quote::before { content: "“"; position: absolute; left: 4px; top: 0; font-size: 22px; line-height: 1; color: #e08aa2; }
+button.nCard.quote .nText { margin: 10px 5px 16px; padding: 0; font-weight: 700; -webkit-line-clamp: 3; }
+.qMile { margin-bottom: 8px; padding: 7px 10px 9px; background: #ffe3ea; border: 2px solid #8a5a2b; border-radius: 6px; font-size: 13px; }
+.qMile span { display: flex; justify-content: space-between; gap: 8px; }
+.qMile em { font-style: normal; }
+.qMile div { height: 9px; margin-top: 5px; background: #fff; border: 1px solid #8a5a2b; }
+.qMile i { display: block; height: 100%; background: #e77f9b; }
+.qList { display: grid; gap: 8px; }
+.qBub, button.qBub { position: relative; display: block; width: auto; min-height: 44px; height: auto; margin: 0 0 0 46px; padding: 8px 11px; background: #fff; border: 2px solid #7a4526; border-radius: 10px; box-shadow: none; text-align: left; color: #4a2b1b; }
+.qBub::before, button.qBub::before { content: ""; position: absolute; inset: auto; left: -8px; top: 14px; width: 11px; height: 11px; background: #fff; border: solid #7a4526; border-width: 0 0 2px 2px; transform: rotate(45deg); }
+.qBub b { display: block; font-size: 15px; line-height: 1.4; word-break: keep-all; overflow-wrap: anywhere; white-space: pre-line; }
+.qBub small { display: block; margin-top: 2px; font-size: 12px; line-height: 1.35; font-weight: 400; color: #8a6446; opacity: 1; }
+.qFace { position: absolute; left: -52px; top: 2px; width: 38px; height: 38px; border: 2px solid #7a4526; border-radius: 8px; background: #ffd5df url(../art/holding/danha_0.webp) 48.6% 40% / 860% auto; }
+.qBub.small { margin-left: 8px; }
+.nView .qBub.big { margin: 4px 0 4px 50px; padding: 14px; }
+.nView .qBub.big b { font-size: 18px; }
+.qPaste { display: grid; gap: 8px; }
+.qPaste p { margin: 0; font-size: 14px; }
+.qPaste textarea, form textarea { width: 100%; box-sizing: border-box; padding: 9px; border: 2px solid #7a4526; border-radius: 6px; background: #fff; color: #361c22; font: inherit; font-size: 16px; line-height: 1.45; resize: none; }
+.sayBtn { background: #ffe3ea; }

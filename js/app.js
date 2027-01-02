@@ -19,6 +19,7 @@ import { questJump, dashboard, tasks, quest } from "./quests.js";
 import { calendar, eventForm } from "./calendar.js";
 import { ledger, expense, quickExpense } from "./ledger.js";
 import { fridge, food, notes, diary } from "./life.js";
+import { say } from "./quotes.js";
 const main = $("main"),
   foot = $("footer"),
   tabs = ["홈", "달력", "가계부", "냉장고", "단하"];
@@ -27,6 +28,16 @@ let tab = Math.min(4, +sessionStorage.backTab || 0),
   date = today(),
   ready = false;
 sessionStorage.removeItem("backTab");
+// 홈 화면 아이콘을 길게 눌러 연 바로가기: 단하 탭과 입력창을 바로 열어요 (?say · ?pic)
+const query = new URLSearchParams(location.search);
+let quick = query.has("say") ? say : query.has("pic") ? diary : null;
+if (quick) {
+  tab = 4;
+  query.delete("say");
+  query.delete("pic");
+  // 새로고침해도 입력창이 또 열리지 않게 주소를 되돌려요
+  history.replaceState(null, "", "?" + query.toString().replace(/=(?=&|$)/g, ""));
+}
 const offline = document.querySelector("meta[name=offline]");
 function testMenu() {
   const change = (d) => {
@@ -173,7 +184,7 @@ function draw() {
         "＋ 일정 추가",
         "＋ 지출 기록",
         "＋ 항목 추가",
-        "＋ 육아 퀘스트",
+        "＋ 육아",
       ][tab],
       [
         () => quest("task"),
@@ -184,7 +195,7 @@ function draw() {
       ][tab],
       "primary",
     ) +
-    (tab === 4 ? btn("📷 오늘 단하", () => diary(), "primary") : "") +
+    (tab === 4 ? btn("💬 한 말", () => say(), "sayBtn") + btn("📷 사진", () => diary(), "primary") : "") +
     "</div><nav>" +
     tabs
       .map((s, i) =>
@@ -202,6 +213,11 @@ function draw() {
       .join("") +
     "</nav>";
   if (first && tab === 1) sync();
+  if (quick) {
+    const open = quick;
+    quick = null;
+    setTimeout(() => open(), 50);
+  }
   settle().catch((e) => {
     if (!e.message.includes("이미")) console.warn(e);
   });
